@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+## [1.10] - 2026-12-01
+
 ### Fixed
 
 - The activity and alerts event entities report their own event type (`raised` or `cleared`
