@@ -2,8 +2,11 @@
 
 `rehlko_energy/subscribe` pushes a full snapshot now, then one after every poll of any account
 with the bulky, seldom-changed fields left out unless they changed (see `trim_snapshot`);
-`rehlko_energy/definitions` fetches a controller's parameter catalogue on demand. Actions
-go through the domain's services, so the panel and automations share one code path.
+`rehlko_energy/definitions` fetches a controller's parameter catalogue on demand. Generator
+actions go through the domain's services, so the panel and automations share one code path.
+`rehlko_energy/set_notification` changes an account's notification setting: its switch
+entity would do the same, but `switch.turn_on` skips a disabled or unavailable entity without
+an error.
 """
 
 from __future__ import annotations
@@ -14,7 +17,11 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryState
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryState,
+)
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -101,6 +108,16 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_snapshot)
     websocket_api.async_register_command(hass, ws_definitions)
+    websocket_api.async_register_command(hass, ws_set_notification)
+
+
+@callback
+def _loaded_entry(hass: HomeAssistant, entry_id: str) -> ConfigEntry | None:
+    """The loaded account `entry_id` of this integration, or None."""
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        return None
+    return entry
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/snapshot"})
@@ -126,12 +143,22 @@ def ws_subscribe(
             websocket_api.event_message(msg["id"], trim_snapshot(snapshot, sent))
         )
 
+    # Built before subscribing: a failure must reach the panel as an error (it retries), not
+    # leave it with a subscription that never delivers a snapshot.
+    try:
+        snapshot = build_snapshot(hass)
+    except Exception:
+        _LOGGER.exception("Could not build the panel's snapshot")
+        connection.send_error(
+            msg["id"], websocket_api.ERR_UNKNOWN_ERROR, "Could not build the panel's snapshot"
+        )
+        return
     hub = hass.data.get(DATA_SNAPSHOTS)
     if hub is None:
         hub = hass.data[DATA_SNAPSHOTS] = SnapshotHub(hass)
     connection.subscriptions[msg["id"]] = hub.async_add(_push)
     connection.send_result(msg["id"])
-    _push(build_snapshot(hass))
+    _push(snapshot)
 
 
 @websocket_api.websocket_command(
@@ -148,8 +175,8 @@ def ws_subscribe(
 async def ws_definitions(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    entry = hass.config_entries.async_get_entry(msg["entry_id"])
-    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+    entry = _loaded_entry(hass, msg["entry_id"])
+    if entry is None:
         connection.send_error(msg["id"], "not_found", "Account not loaded")
         return
     try:
@@ -169,3 +196,49 @@ async def ws_definitions(
         connection.send_error(msg["id"], "failed", str(err))
         return
     connection.send_result(msg["id"], {"definitions": result})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/set_notification",
+        vol.Required("entry_id"): str,
+        vol.Required("key"): str,
+        vol.Required("enabled"): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_notification(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Turn one of an account's notification settings (e.g. `sendWarnings`) on or off."""
+    entry = _loaded_entry(hass, msg["entry_id"])
+    if entry is None:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Account not loaded")
+        return
+    coordinator = entry.runtime_data
+    settings = (coordinator.data.notification_settings if coordinator.data else None) or {}
+    if msg["key"] not in settings:
+        connection.send_error(
+            msg["id"], websocket_api.ERR_NOT_FOUND, "No such notification setting"
+        )
+        return
+    if not isinstance(settings[msg["key"]], bool):
+        connection.send_error(
+            msg["id"], websocket_api.ERR_NOT_SUPPORTED, "Not an on/off notification setting"
+        )
+        return
+    try:
+        await coordinator.async_set_notification_setting(msg["key"], msg["enabled"])
+    except HomeAssistantError as err:
+        # With its translation, so the panel can show it in the viewer's language.
+        connection.send_error(
+            msg["id"],
+            websocket_api.ERR_HOME_ASSISTANT_ERROR,
+            str(err),
+            translation_key=err.translation_key,
+            translation_domain=err.translation_domain,
+            translation_placeholders=err.translation_placeholders,
+        )
+        return
+    connection.send_result(msg["id"])

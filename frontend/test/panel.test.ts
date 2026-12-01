@@ -12,23 +12,31 @@ function deferred<T>() {
 
 function setup(snapshot = sampleSnapshot()) {
   let send!: (value: Snapshot) => void;
-  const unsub = vi.fn();
-  const subscribeMessage = vi.fn(async (cb: (value: Snapshot) => void): Promise<() => void> => {
+  const unsub = vi.fn(async () => {});
+  const subscribeMessage = vi.fn(async (cb: (value: Snapshot) => void): Promise<() => Promise<void>> => {
     send = cb;
     cb(snapshot);
     return unsub;
   });
-  const callService = vi.fn(async () => {});
-  const hass = { states: {}, connection: { subscribeMessage }, callService } as unknown as HomeAssistant;
+  const callService = vi.fn(async (..._args: unknown[]): Promise<unknown> => undefined);
+  const callWS = vi.fn(async (..._args: unknown[]): Promise<unknown> => null);
+  const hass = { states: {}, connection: { subscribeMessage }, callService, callWS } as unknown as HomeAssistant;
   const panel = new RehlkoEnergyPanel();
   panel.hass = hass;
-  return { panel, hass, unsub, subscribeMessage, callService, send: (s: Snapshot) => send(s) };
+  return { panel, hass, unsub, subscribeMessage, callService, callWS, send: (s: Snapshot) => send(s) };
 }
 
+/** Lets pending requests, their error handling and the renders they cause finish. */
 async function settle(panel: RehlkoEnergyPanel) {
-  await Promise.resolve();
-  await panel.updateComplete;
-  await Promise.resolve();
+  for (let round = 0; round < 4; round++) {
+    await Promise.resolve();
+    await panel.updateComplete;
+  }
+}
+
+/** The live regions toasts are announced in (`status` for news, `alert` for errors). */
+function toast(panel: RehlkoEnergyPanel, role: "status" | "alert"): HTMLElement {
+  return panel.shadowRoot!.querySelector<HTMLElement>(`.toast[role="${role}"]`)!;
 }
 
 function clickTab(panel: RehlkoEnergyPanel, text: string) {
@@ -69,30 +77,55 @@ describe("panel lifecycle", () => {
 
   it("cancels a subscription that finishes after disconnection", async () => {
     const { panel, subscribeMessage } = setup();
-    const pending = deferred<() => void>();
+    const pending = deferred<() => Promise<void>>();
     subscribeMessage.mockReturnValue(pending.promise);
     document.body.append(panel);
     await settle(panel);
     panel.remove();
-    const unsubscribe = vi.fn();
+    // By then the connection may be gone too, which the unsubscribe reports by rejecting.
+    const unsubscribe = vi.fn(async () => { throw { code: 3, message: "Connection lost" }; });
+    const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
     pending.resolve(unsubscribe);
     await settle(panel);
     expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(debug).toHaveBeenCalled();
+    debug.mockRestore();
   });
 
-  it("shows connection errors and retries instead of claiming there is no integration", async () => {
-    vi.useFakeTimers();
-    const { panel, subscribeMessage } = setup();
-    subscribeMessage.mockRejectedValue({ message: "Administrator access required" });
+  it("leaves the panel quietly when the connection is already gone", async () => {
+    // An unhandled rejection here fails the test run.
+    const { panel, unsub } = setup();
+    unsub.mockRejectedValue(new Error("Subscription not found"));
+    const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
     document.body.append(panel);
     await settle(panel);
-    expect(panel.shadowRoot!.textContent).toContain("Administrator access required");
-    expect(panel.shadowRoot!.textContent).not.toContain("Add the Rehlko");
+    panel.remove();
+    await settle(panel);
+    expect(unsub).toHaveBeenCalledOnce();
+    expect(debug).toHaveBeenCalledWith(expect.stringContaining("unsubscribe"), expect.any(Error));
+    debug.mockRestore();
+  });
+
+  it("shows connection errors in the viewer's language and retries", async () => {
+    vi.useFakeTimers();
+    const { panel, hass, subscribeMessage } = setup();
+    panel.hass = { ...hass, language: "es" };
+    const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
+    subscribeMessage.mockRejectedValue({ code: "unknown_command", message: "Unknown command." });
+    document.body.append(panel);
+    await settle(panel);
+    const banner = panel.shadowRoot!.querySelector(".banner.bad")!;
+    expect(banner.textContent).toContain(es["connection.failed"]);
+    expect(banner.textContent).toContain(es["connection.retrying"]);
+    expect(panel.shadowRoot!.textContent).not.toContain("Unknown command.");
+    expect(panel.shadowRoot!.textContent).toContain(es["empty.unavailable"]);
+    expect(debug).toHaveBeenCalledWith(expect.any(String), { code: "unknown_command", message: "Unknown command." });
     await vi.advanceTimersByTimeAsync(5000);
     expect(subscribeMessage).toHaveBeenCalledTimes(2);
     panel.remove();
     await vi.advanceTimersByTimeAsync(5000);
     expect(subscribeMessage).toHaveBeenCalledTimes(2);
+    debug.mockRestore();
   });
 
   it("replaces the subscription when Home Assistant changes connections", async () => {
@@ -211,7 +244,7 @@ describe("panel controls", () => {
     await settle(panel);
     panel.shadowRoot!.querySelector<HTMLButtonElement>("#confirm-ok")!.click();
     await settle(panel);
-    expect(callService).toHaveBeenCalledWith("rehlko_energy", "start_exercise", { device_id: "ha-device-1" });
+    expect(callService).toHaveBeenCalledWith("rehlko_energy", "start_exercise", { device_id: "ha-device-1" }, undefined, false);
     expect(panel.shadowRoot!.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
@@ -240,7 +273,7 @@ describe("panel controls", () => {
     expect(callService).toHaveBeenCalledWith("rehlko_energy", "set_exercise_schedule", {
       device_id: "ha-device-1", frequency: "Monthly", mode: "Unloaded", duration: 30,
       next_start: new Date(2026, 11, 1, 9, 30).toISOString(),
-    });
+    }, undefined, false);
     expect(root.textContent).toContain("Schedule saved.");
   });
 
@@ -310,14 +343,14 @@ describe("panel controls", () => {
     expect(panel.shadowRoot!.textContent).not.toContain("ffff");
   });
 
-  it("rolls notification controls back after failed service calls", async () => {
-    const { panel, callService } = setup();
+  it("rolls notification controls back after a failed change", async () => {
+    const { panel, callWS } = setup();
     document.body.append(panel);
     await settle(panel);
     clickTab(panel, "Controls");
     await settle(panel);
     const checkbox = panel.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    callService.mockRejectedValue({ message: "Failed to save" });
+    callWS.mockRejectedValue({ message: "Failed to save" });
     checkbox.click();
     await settle(panel);
     expect(checkbox.checked).toBe(true);
@@ -470,32 +503,32 @@ describe("trimmed snapshots", () => {
   });
 });
 
+function withSettings(overrides: Partial<Generator> = {}) {
+  const generator = sampleGenerator(overrides);
+  generator.details.loadShed = {
+    isConnected: true,
+    parameters: [
+      { definitionId: 1, displayName: "Air conditioner", value: true },
+      { definitionId: 2, displayName: "Start delay", value: 5 },
+      { definitionId: 3, displayName: "Module type", value: "LM-200", isReadOnly: true },
+    ],
+  };
+  return generator;
+}
+
+async function openProfile(panel: RehlkoEnergyPanel) {
+  document.body.append(panel);
+  await settle(panel);
+  clickTab(panel, "Profile");
+  await settle(panel);
+}
+
+function submit(panel: RehlkoEnergyPanel) {
+  panel.shadowRoot!.querySelector("form.dialog")!
+    .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+}
+
 describe("load module and PIM settings", () => {
-  function withSettings(overrides: Partial<Generator> = {}) {
-    const generator = sampleGenerator(overrides);
-    generator.details.loadShed = {
-      isConnected: true,
-      parameters: [
-        { definitionId: 1, displayName: "Air conditioner", value: true },
-        { definitionId: 2, displayName: "Start delay", value: 5 },
-        { definitionId: 3, displayName: "Module type", value: "LM-200", isReadOnly: true },
-      ],
-    };
-    return generator;
-  }
-
-  async function openProfile(panel: RehlkoEnergyPanel) {
-    document.body.append(panel);
-    await settle(panel);
-    clickTab(panel, "Profile");
-    await settle(panel);
-  }
-
-  function submit(panel: RehlkoEnergyPanel) {
-    panel.shadowRoot!.querySelector("form.dialog")!
-      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-  }
-
   it("switches an on/off setting in place", async () => {
     const { panel, callService } = setup(sampleSnapshot([withSettings()]));
     await openProfile(panel);
@@ -505,7 +538,7 @@ describe("load module and PIM settings", () => {
     toggle.click();
     await settle(panel);
     expect(callService).toHaveBeenCalledWith("rehlko_energy", "set_peripheral_value",
-      { device_id: "ha-device-1", definition_id: "1", value: false });
+      { device_id: "ha-device-1", definition_id: "1", value: false }, undefined, false);
   });
 
   it("puts a switch back when the write fails", async () => {
@@ -534,8 +567,8 @@ describe("load module and PIM settings", () => {
     await settle(panel);
     await settle(panel);
     expect(callService.mock.calls).toEqual([
-      ["rehlko_energy", "rename_peripheral", { device_id: "ha-device-1", definition_id: "2", name: "Restart delay" }],
-      ["rehlko_energy", "set_peripheral_value", { device_id: "ha-device-1", definition_id: "2", value: 8 }],
+      ["rehlko_energy", "rename_peripheral", { device_id: "ha-device-1", definition_id: "2", name: "Restart delay" }, undefined, false],
+      ["rehlko_energy", "set_peripheral_value", { device_id: "ha-device-1", definition_id: "2", value: 8 }, undefined, false],
     ]);
     expect(panel.shadowRoot!.querySelector("form.dialog")).toBeNull();
   });
@@ -592,5 +625,288 @@ describe("load module and PIM settings", () => {
     await settle(panel);
     expect(editors()).toBe(0);
     expect(panel.shadowRoot!.textContent).toContain("Air conditioner");
+  });
+});
+
+describe("actions reach the generator they were made for", () => {
+  const cabin = () => withSettings({ device_id: 2, ha_device_id: "ha-device-2", name: "Cabin generator" });
+
+  function edit(panel: RehlkoEnergyPanel, name: string, value: string) {
+    panel.shadowRoot!.querySelector<HTMLInputElement>("#edit-name")!.value = name;
+    panel.shadowRoot!.querySelector<HTMLInputElement>("#edit-value")!.value = value;
+    submit(panel);
+  }
+
+  it("writes both parts of an edit to its generator, even if another is selected in between", async () => {
+    const { panel, callService } = setup(sampleSnapshot([withSettings(), cabin()]));
+    const rename = deferred<undefined>();
+    callService.mockReturnValueOnce(rename.promise);
+    await openProfile(panel);
+    panel.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Edit Start delay"]')!.click();
+    await settle(panel);
+    edit(panel, "Restart delay", "8");
+    await settle(panel);
+    const picker = panel.shadowRoot!.querySelector<HTMLSelectElement>(".picker")!;
+    expect(picker.disabled).toBe(true);
+    // A selection made anyway (the rename waits for a full refresh) must not redirect the value.
+    picker.value = "account-1:2";
+    picker.dispatchEvent(new Event("change"));
+    await settle(panel);
+    expect(panel.shadowRoot!.querySelector("h1")!.textContent).toBe("Cabin generator");
+    rename.resolve(undefined);
+    await settle(panel);
+    expect(callService.mock.calls).toEqual([
+      ["rehlko_energy", "rename_peripheral", { device_id: "ha-device-1", definition_id: "2", name: "Restart delay" }, undefined, false],
+      ["rehlko_energy", "set_peripheral_value", { device_id: "ha-device-1", definition_id: "2", value: 8 }, undefined, false],
+    ]);
+    expect(picker.disabled).toBe(false);
+  });
+
+  it("refuses the rest of an edit once its generator has left", async () => {
+    const { panel, callService, send } = setup(sampleSnapshot([withSettings(), cabin()]));
+    const rename = deferred<undefined>();
+    callService.mockReturnValueOnce(rename.promise);
+    await openProfile(panel);
+    panel.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Edit Start delay"]')!.click();
+    await settle(panel);
+    edit(panel, "Restart delay", "8");
+    await settle(panel);
+    send(sampleSnapshot([cabin()]));
+    await settle(panel);
+    rename.resolve(undefined);
+    await settle(panel);
+    expect(callService).toHaveBeenCalledOnce();
+    expect(toast(panel, "alert").textContent).toContain("This generator has no Home Assistant device yet.");
+  });
+
+  it("closes a question about a generator that is no longer selected", async () => {
+    const { panel, callService, send } = setup(sampleSnapshot([sampleGenerator(), cabin()]));
+    await openControls(panel);
+    button(panel, "Start exercise now").click();
+    await settle(panel);
+    expect(panel.shadowRoot!.querySelector('[role="alertdialog"]')).not.toBeNull();
+    // The next poll no longer lists the generator the question was about.
+    send(sampleSnapshot([cabin()]));
+    await settle(panel);
+    expect(panel.shadowRoot!.querySelector("h1")!.textContent).toBe("Cabin generator");
+    expect(panel.shadowRoot!.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("keeps a question open across polls, and acts on the generator it was asked about", async () => {
+    const { panel, callService, send } = setup(sampleSnapshot([sampleGenerator(), cabin()]));
+    await openControls(panel);
+    button(panel, "Delete schedule").click();
+    await settle(panel);
+    send(sampleSnapshot([sampleGenerator(), cabin()]));
+    await settle(panel);
+    panel.shadowRoot!.querySelector<HTMLButtonElement>("#confirm-ok")!.click();
+    await settle(panel);
+    expect(callService).toHaveBeenCalledWith("rehlko_energy", "delete_exercise_schedule", { device_id: "ha-device-1" }, undefined, false);
+  });
+
+  it("closes an editor when another generator is picked", async () => {
+    const { panel, callService } = setup(sampleSnapshot([withSettings(), cabin()]));
+    await openProfile(panel);
+    panel.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Edit Start delay"]')!.click();
+    await settle(panel);
+    const picker = panel.shadowRoot!.querySelector<HTMLSelectElement>(".picker")!;
+    picker.value = "account-1:2";
+    picker.dispatchEvent(new Event("change"));
+    await settle(panel);
+    expect(panel.shadowRoot!.querySelector("form.dialog")).toBeNull();
+    expect(callService).not.toHaveBeenCalled();
+  });
+});
+
+describe("errors", () => {
+  const offline = {
+    code: "home_assistant_error",
+    message: "Home generator is offline, so it cannot take commands.",
+    translation_domain: "rehlko_energy",
+    translation_key: "offline",
+    translation_placeholders: { name: "Home generator" },
+  };
+
+  it("shows a failed action once, in the viewer's language", async () => {
+    const { panel, hass, callService } = setup();
+    const exceptions: Record<string, string> = {
+      "component.rehlko_energy.exceptions.offline.message": "{name} está desconectado.",
+    };
+    const loaded = (key: string, values?: Record<string, unknown>) =>
+      (exceptions[key] ?? "").replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name]));
+    const loadBackendTranslation = vi.fn(async (category: string) => (category === "exceptions" ? loaded : undefined));
+    panel.hass = { ...hass, language: "es", localize: () => "", loadBackendTranslation };
+    callService.mockRejectedValue(offline);
+    document.body.append(panel);
+    await settle(panel);
+    clickTab(panel, es["tab.controls"]);
+    await settle(panel);
+    button(panel, es["controls.sync_clock"]).click();
+    await settle(panel);
+    // Home Assistant is told not to show its own toast (in the server's language).
+    expect(callService).toHaveBeenCalledWith("rehlko_energy", "sync_controller_clock", { device_id: "ha-device-1" }, undefined, false);
+    expect(toast(panel, "alert").textContent).toBe("Home generator está desconectado.");
+    expect(toast(panel, "status").textContent).toBe("");
+    expect(panel.shadowRoot!.textContent).not.toContain(offline.message);
+
+    button(panel, es["controls.sync_clock"]).click();
+    await settle(panel);
+    expect(toast(panel, "alert").textContent).toBe("Home generator está desconectado.");
+    const exceptionLoads = loadBackendTranslation.mock.calls.filter(([category]) => category === "exceptions");
+    expect(exceptionLoads).toEqual([["exceptions", "rehlko_energy"]]);
+  });
+
+  it("uses translations Home Assistant already has", async () => {
+    const { panel, hass, callService } = setup();
+    const localize = (key: string, values?: Record<string, unknown>) =>
+      key === "component.rehlko_energy.exceptions.offline.message" ? `${values?.name} ist offline.` : "";
+    panel.hass = { ...hass, localize };
+    callService.mockRejectedValue(offline);
+    await openControls(panel);
+    button(panel, "Sync controller clock").click();
+    await settle(panel);
+    expect(toast(panel, "alert").textContent).toBe("Home generator ist offline.");
+  });
+
+  it("drops Home Assistant's untranslated prefix from a validation error it cannot translate", async () => {
+    const { panel, callService } = setup();
+    callService.mockRejectedValue({
+      code: "service_validation_error", message: "Validation error: The note is empty.",
+      translation_domain: "rehlko_energy", translation_key: "empty_note", translation_placeholders: null,
+    });
+    await openControls(panel);
+    panel.shadowRoot!.querySelector<HTMLTextAreaElement>("#note")!.value = "Oil";
+    button(panel, "Add note").click();
+    await settle(panel);
+    expect(toast(panel, "alert").textContent).toBe("The note is empty.");
+  });
+
+  it("falls back to its own text when an error has none", async () => {
+    const { panel, callService } = setup();
+    callService.mockRejectedValue(new Event("error"));
+    await openControls(panel);
+    button(panel, "Sync controller clock").click();
+    await settle(panel);
+    expect(toast(panel, "alert").textContent).toBe("The request failed.");
+  });
+});
+
+describe("notification settings", () => {
+  it("are changed through the integration, whatever state their switch entities are in", async () => {
+    const { panel, callWS, callService } = setup();
+    await openControls(panel);
+    const checkbox = panel.shadowRoot!.querySelector<HTMLInputElement>(".toggle input")!;
+    expect(checkbox.disabled).toBe(false);
+    checkbox.click();
+    await settle(panel);
+    expect(callWS).toHaveBeenCalledWith({
+      type: "rehlko_energy/set_notification", entry_id: "account-1", key: "sendWarnings", enabled: false,
+    });
+    expect(callService).not.toHaveBeenCalled();
+    expect(toast(panel, "status").textContent).toBe("Setting saved.");
+  });
+
+  it("offer only the on/off settings, each disabled while a request is out", async () => {
+    const snapshot = sampleSnapshot();
+    snapshot.accounts[0].notification_settings = { sendWarnings: true, sendShutdowns: false, contactPhone: "555" };
+    const { panel, callWS } = setup(snapshot);
+    const pending = deferred<null>();
+    callWS.mockReturnValueOnce(pending.promise);
+    await openControls(panel);
+    const toggles = () => [...panel.shadowRoot!.querySelectorAll<HTMLInputElement>(".toggle input")];
+    expect(toggles()).toHaveLength(2);
+    toggles()[0].click();
+    await settle(panel);
+    expect(toggles().every((toggle) => toggle.disabled)).toBe(true);
+    pending.resolve(null);
+    await settle(panel);
+    expect(toggles().some((toggle) => toggle.disabled)).toBe(false);
+  });
+
+  it("say so when the integration does not have the setting", async () => {
+    const { panel, callWS } = setup();
+    callWS.mockRejectedValue({ code: "not_found", message: "No such notification setting" });
+    await openControls(panel);
+    const checkbox = panel.shadowRoot!.querySelector<HTMLInputElement>(".toggle input")!;
+    checkbox.click();
+    await settle(panel);
+    expect(checkbox.checked).toBe(true);
+    expect(toast(panel, "alert").textContent).toBe("That notification switch is not available.");
+  });
+
+  it("show the integration's error in the viewer's language", async () => {
+    const { panel, hass, callWS } = setup();
+    const localize = (key: string, values?: Record<string, unknown>) =>
+      key === "component.rehlko_energy.exceptions.api_error.message" ? `Rehlko a répondu ${values?.status}.` : "";
+    panel.hass = { ...hass, localize };
+    callWS.mockRejectedValue({
+      code: "home_assistant_error", message: "Rehlko returned 502: Bad gateway",
+      translation_domain: "rehlko_energy", translation_key: "api_error",
+      translation_placeholders: { message: "Bad gateway", status: "502" },
+    });
+    await openControls(panel);
+    panel.shadowRoot!.querySelector<HTMLInputElement>(".toggle input")!.click();
+    await settle(panel);
+    expect(toast(panel, "alert").textContent).toBe("Rehlko a répondu 502.");
+  });
+});
+
+describe("toasts", () => {
+  it("are announced through live regions that are always on the page", async () => {
+    const { panel, callService } = setup();
+    await openControls(panel);
+    const status = toast(panel, "status");
+    const alert = toast(panel, "alert");
+    expect([status.textContent, alert.textContent]).toEqual(["", ""]);
+    expect(status.classList.contains("idle")).toBe(true);
+
+    button(panel, "Sync controller clock").click();
+    await settle(panel);
+    expect(toast(panel, "status")).toBe(status);
+    expect(status.textContent).toBe("Controller clock set.");
+    expect(status.classList.contains("idle")).toBe(false);
+    const first = status.querySelector("span");
+
+    // The same news again is new text in the region, so it is announced again.
+    button(panel, "Sync controller clock").click();
+    await settle(panel);
+    expect(status.querySelector("span")).not.toBe(first);
+
+    callService.mockRejectedValue({ message: "Cloud unavailable" });
+    button(panel, "Sync controller clock").click();
+    await settle(panel);
+    expect(toast(panel, "alert")).toBe(alert);
+    expect(alert.textContent).toBe("Cloud unavailable");
+    expect(status.textContent).toBe("");
+  });
+
+  it("clear themselves after a few seconds", async () => {
+    vi.useFakeTimers();
+    const { panel } = setup();
+    await openControls(panel);
+    button(panel, "Sync controller clock").click();
+    await settle(panel);
+    expect(toast(panel, "status").textContent).toBe("Controller clock set.");
+    await vi.advanceTimersByTimeAsync(4000);
+    await settle(panel);
+    expect(toast(panel, "status").textContent).toBe("");
+  });
+});
+
+describe("malformed settings", () => {
+  it("are left out rather than breaking the profile", async () => {
+    const generator = sampleGenerator();
+    generator.details.loadShed = {
+      isConnected: true,
+      parameters: [null, "x", 5, [], { displayName: "No id" }, { definitionId: null },
+        { definitionId: 7, displayName: "Water heater", value: false }] as never,
+    };
+    generator.details.pim = { isConnected: true, parameters: "nonsense" as never };
+    const { panel } = setup(sampleSnapshot([generator]));
+    await openProfile(panel);
+    const names = [...panel.shadowRoot!.querySelectorAll(".param .key")].map((key) => key.textContent);
+    expect(names).toEqual(["Water heater"]);
+    expect(panel.shadowRoot!.textContent).toContain("No parameters reported.");
   });
 });

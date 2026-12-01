@@ -35,6 +35,22 @@
         },
         "data_description": {
           "password": "セッションの有効期限が切れたときに統合が再度サインインできるよう、Home Assistant に保存されます。"
+        },
+        "sections": {
+          "app_credentials": {
+            "name": "アプリの認証情報",
+            "description": "統合に組み込まれているアプリの認証情報が使えなくなった場合にのみ必要です。組み込みのものを使用するには、3 つの欄をすべて空欄のままにしてください。",
+            "data": {
+              "client_id": "OAuth クライアント ID",
+              "client_secret": "OAuth クライアントシークレット",
+              "api_key": "API キー"
+            },
+            "data_description": {
+              "client_id": "アプリの設定ファイルにある CLIENT_ID です。",
+              "client_secret": "空欄のままにすると、保存済みの値が保持されます。",
+              "api_key": "空欄のままにすると、保存済みの値が保持されます。"
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,7 +83,7 @@
     "error": {
       "invalid_auth": "メールアドレスまたはパスワードが受け付けられませんでした。",
       "sign_in_denied": "Rehlko のサインインサービスが、このアカウントのパスワードによるサインインを拒否しました。アカウントで多要素認証が必要な場合に発生します。この統合では多要素認証を完了できません。",
-      "invalid_app_credentials": "サインインサービスがアプリのクライアント ID またはクライアントシークレットを拒否しました。",
+      "invalid_app_credentials": "サインインサービスがアプリのクライアント ID またはクライアントシークレットを拒否しました。「アプリの認証情報」にアプリの現在の認証情報を入力してください。",
       "incomplete_app_credentials": "アプリの認証情報を 3 つすべて入力するか、組み込みのものを使用する場合は 3 つとも空欄のままにしてください。",
       "invalid_api_key": "サインインはできましたが、API がリクエストを拒否しました。API キーを確認してください。",
       "cannot_connect": "Rehlko サービスに接続できませんでした。",
@@ -787,6 +803,9 @@
     "pim_disconnected": {
       "message": "PIM が接続されていないため、{name} を変更できません。"
     },
+    "unknown_setting": {
+      "message": "{name} には負荷制御モジュールまたは PIM の設定 {definition_id} がありません。"
+    },
     "device_not_found": {
       "message": "デバイス {device_id} が見つかりませんでした。"
     },
@@ -798,6 +817,12 @@
     },
     "no_serial": {
       "message": "サービスからそのコントローラーのシリアル番号が報告されませんでした。"
+    }
+  },
+  "issues": {
+    "api_refused": {
+      "title": "Rehlko サービスがアプリの API キーを拒否しています",
+      "description": "アカウントへのサインインには成功しましたが、Rehlko サービスが発電機の一覧を拒否しました（HTTP 403）。Rehlko がアプリの API キーを変更した可能性があります。インテグレーションを更新してください。新しいキーを含むリリースが出るまでは、Rehlko Energy Management のエントリで「再設定」を開き、「アプリの認証情報」にアプリの現在の認証情報を入力してください。"
     }
   },
   "services": {
@@ -979,7 +1004,7 @@
         },
         "limit": {
           "name": "上限",
-          "description": "返す通知の最大件数です（新しい順）。"
+          "description": "返す通知の最大件数です（新しい順）。インテグレーションが保持するのは、オプション「発電機ごとに取得する通知の件数」で指定した件数までです。"
         }
       }
     },

@@ -14,7 +14,9 @@ import {
   type Format,
 } from "./format";
 import { localizer, type Localize, type MessageKey } from "./localize";
-import type { Account, Generator, HomeAssistant, PeripheralParam, Snapshot, SnapshotMessage } from "./types";
+import type {
+  Account, Generator, HomeAssistant, LocalizeFunc, PeripheralParam, RequestError, Snapshot, SnapshotMessage,
+} from "./types";
 
 type Tab = "overview" | "controls" | "activity" | "maintenance" | "profile" | "diagnostics";
 const TABS: Tab[] = ["overview", "controls", "activity", "maintenance", "profile", "diagnostics"];
@@ -55,21 +57,42 @@ const STATUS_TEXT: Record<Exclude<VisualState, "standby" | "running">, MessageKe
   exercising: "status.exercising",
 };
 
+// Each action is for the generator the viewer acted on, named by its `generatorKey` when they
+// did: by the time the request goes out the selection may have changed (a slow request before
+// it, or a snapshot without the selected generator).
 interface Confirm { title: string; text: string; action: string; danger: boolean; run: () => void }
 /** A load-module or PIM setting being edited: its name, and its value unless that is a switch. */
-interface Editing { definitionId: number | string; name: string; value: unknown }
+interface Editing { target: string; definitionId: number | string; name: string; value: unknown }
+/** A request that failed, with what it failed with. */
+interface Failure { err: unknown }
 
 function icon(path: string): TemplateResult {
   return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d=${path} /></svg>`;
 }
 
-function errorMessage(err: unknown, fallback: string): string {
-  return typeof err === "object" && err !== null && "message" in err && typeof err.message === "string"
-    ? err.message : fallback;
-}
-
 function generatorKey(gen: Generator): string {
   return `${gen.entry_id}:${gen.device_id}`;
+}
+
+/** A load-module or PIM block's settings: only entries that are objects with a definition id
+ *  (as the integration's `peripheral_parameters`), whatever else the service sends. */
+function peripheralParams(block: Record<string, unknown>): PeripheralParam[] {
+  const params = block["parameters"];
+  return Array.isArray(params)
+    ? params.filter((param): param is PeripheralParam => typeof param === "object" && param !== null
+      && !Array.isArray(param) && (param as PeripheralParam).definitionId !== undefined
+      && (param as PeripheralParam).definitionId !== null)
+    : [];
+}
+
+/** Ends a websocket subscription. Its promise rejects when there is nothing left to end: the
+ *  connection dropped, or Home Assistant restarted and the subscription was not renewed. */
+async function release(unsub: () => Promise<void>): Promise<void> {
+  try {
+    await unsub();
+  } catch (err) {
+    console.debug("rehlko_energy: could not unsubscribe", err);
+  }
 }
 
 export class RehlkoEnergyPanel extends LitElement {
@@ -83,8 +106,8 @@ export class RehlkoEnergyPanel extends LitElement {
   @state() private selected: string | null = null;
   @state() private tab: Tab = "overview";
   @state() private busy = false;
-  @state() private toast: { text: string; err: boolean } | null = null;
-  @state() private connectionError: string | null = null;
+  @state() private toast: { text: string; err: boolean; id: number } | null = null;
+  @state() private connectionError = false;
   @state() private receivedSnapshot = false;
   @state() private confirm: Confirm | null = null;
   @state() private editing: Editing | null = null;
@@ -93,13 +116,15 @@ export class RehlkoEnergyPanel extends LitElement {
 
   private t: Localize = localizer();
   private fmt: Format = DEFAULT_FORMAT;
-  private unsub?: () => void;
+  private unsub?: () => Promise<void>;
   private toastTimer?: number;
+  private toastCount = 0;
   private retryTimer?: number;
   private subscriptionConnection?: HomeAssistant["connection"];
   private subscriptionGeneration = 0;
   private restoreFocus?: HTMLElement | null;
   private translationsFor?: string;
+  private exceptionTranslations?: { language: string; localize: Promise<LocalizeFunc | undefined> };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -133,6 +158,12 @@ export class RehlkoEnergyPanel extends LitElement {
       this.fmt = formatFrom(this.hass);
       this.loadEntityTranslations();
     }
+    if (changed.has("selected")) {
+      // A question or an editor open for one generator must not act on another. (An action
+      // already confirmed keeps its own generator.)
+      this.confirm = null;
+      this.editing = null;
+    }
   }
 
   override updated(changed: PropertyValues): void {
@@ -149,7 +180,7 @@ export class RehlkoEnergyPanel extends LitElement {
 
   private stopSubscription(): void {
     this.subscriptionGeneration++;
-    this.unsub?.();
+    if (this.unsub) void release(this.unsub);
     this.unsub = undefined;
     this.subscriptionConnection = undefined;
     clearTimeout(this.retryTimer);
@@ -168,14 +199,16 @@ export class RehlkoEnergyPanel extends LitElement {
         { type: "rehlko_energy/subscribe" },
       );
       if (generation !== this.subscriptionGeneration || !this.isConnected) {
-        unsub();
+        void release(unsub);
         return;
       }
       this.unsub = unsub;
     } catch (err) {
       if (generation !== this.subscriptionGeneration || !this.isConnected) return;
       this.subscriptionConnection = undefined;
-      this.connectionError = errorMessage(err, this.t("connection.failed"));
+      // Home Assistant's text ("Unknown command.", …) is English whatever the viewer reads.
+      console.debug("rehlko_energy: could not subscribe", err);
+      this.connectionError = true;
       this.retryTimer = window.setTimeout(() => { void this.subscribe(); }, 5000);
     }
   }
@@ -198,7 +231,7 @@ export class RehlkoEnergyPanel extends LitElement {
     };
     this.snapshot = snapshot;
     this.receivedSnapshot = true;
-    this.connectionError = null;
+    this.connectionError = false;
     if (this.selected === null || !snapshot.generators.some((g) => generatorKey(g) === this.selected)) {
       this.selected = snapshot.generators[0] ? generatorKey(snapshot.generators[0]) : null;
     }
@@ -213,29 +246,88 @@ export class RehlkoEnergyPanel extends LitElement {
   }
 
   private showToast(text: string, err = false): void {
-    this.toast = { text, err };
+    this.toast = { text, err, id: ++this.toastCount };
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => (this.toast = null), 4000);
   }
 
-  private async call(service: string, data: Record<string, unknown>, done: MessageKey): Promise<boolean> {
-    if (this.busy || !this.hass) return false;
-    const gen = this.current;
-    if (!gen || !gen.ha_device_id) {
-      this.showToast(this.t("toast.no_device"), true);
-      return false;
-    }
+  /** Sends one request at a time (the panel is `busy` meanwhile); null if it succeeded. */
+  private async request(send: () => Promise<unknown>): Promise<Failure | null> {
     this.busy = true;
     try {
-      await this.hass.callService("rehlko_energy", service, { device_id: gen.ha_device_id, ...data });
-      this.showToast(this.t(done));
-      return true;
+      await send();
+      return null;
     } catch (err) {
-      this.showToast(errorMessage(err, this.t("toast.failed")), true);
-      return false;
+      return { err };
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * Calls one of the integration's services for the generator `target` (its `generatorKey`),
+   * and reports how it went. Refused if that generator is gone by now.
+   */
+  private async call(target: string, service: string, data: Record<string, unknown>, done: MessageKey): Promise<boolean> {
+    const hass = this.hass;
+    if (this.busy || !hass) return false;
+    const gen = this.snapshot.generators.find((g) => generatorKey(g) === target);
+    if (!gen?.ha_device_id) {
+      this.showToast(this.t("toast.no_device"), true);
+      return false;
+    }
+    const deviceId = gen.ha_device_id;
+    // notifyOnError false: Home Assistant would show its own toast too, in the server's language.
+    const failure = await this.request(
+      () => hass.callService("rehlko_energy", service, { device_id: deviceId, ...data }, undefined, false),
+    );
+    if (failure) {
+      this.showToast(await this.errorText(failure.err, this.t("toast.failed")), true);
+      return false;
+    }
+    this.showToast(this.t(done));
+    return true;
+  }
+
+  /**
+   * A failed request's error in the viewer's language: the integration's translation of it,
+   * else Home Assistant's message (without the untranslated "Validation error: " it puts
+   * before a service's validation errors), else `fallback`.
+   */
+  private async errorText(err: unknown, fallback: string): Promise<string> {
+    const error: RequestError = typeof err === "object" && err !== null ? err : {};
+    const { translation_domain: domain, translation_key: key, translation_placeholders: values } = error;
+    if (domain === "rehlko_energy" && typeof key === "string" && key) {
+      const id = `component.rehlko_energy.exceptions.${key}.message`;
+      const placeholders = typeof values === "object" && values !== null ? values as Record<string, unknown> : undefined;
+      const text = this.hass?.localize?.(id, placeholders)
+        || (await this.loadExceptionTranslations())?.(id, placeholders)
+        || this.hass?.localize?.(id, placeholders);
+      if (text) return text;
+    }
+    const message = typeof error.message === "string" ? error.message.replace(/^Validation error: /, "").trim() : "";
+    return message || fallback;
+  }
+
+  /** A `localize` that has the integration's error messages in the viewer's language, fetched
+   *  the first time an error needs them. */
+  private loadExceptionTranslations(): Promise<LocalizeFunc | undefined> {
+    const hass = this.hass;
+    const language = hass?.language;
+    if (!hass?.loadBackendTranslation || !language) return Promise.resolve(undefined);
+    if (this.exceptionTranslations?.language !== language) {
+      const loading = hass.loadBackendTranslation("exceptions", "rehlko_energy").then(
+        (localize) => (typeof localize === "function" ? localize as LocalizeFunc : this.hass?.localize),
+        (err: unknown) => {
+          console.debug("rehlko_energy: could not load error messages", err);
+          // Try again next time.
+          if (this.exceptionTranslations?.localize === loading) this.exceptionTranslations = undefined;
+          return undefined;
+        },
+      );
+      this.exceptionTranslations = { language, localize: loading };
+    }
+    return this.exceptionTranslations.localize;
   }
 
   /** Make sure the frontend has this integration's entity translations in this language. */
@@ -274,7 +366,7 @@ export class RehlkoEnergyPanel extends LitElement {
             : nothing}
           <h1>${gen ? gen.name : t("common.generator")}</h1>
           ${this.snapshot.generators.length > 1
-            ? html`<select class="picker" aria-label=${t("common.generator")} @change=${this.onPick}>
+            ? html`<select class="picker" aria-label=${t("common.generator")} ?disabled=${this.busy} @change=${this.onPick}>
                 ${this.snapshot.generators.map(
                   (g) => html`<option value=${generatorKey(g)} ?selected=${generatorKey(g) === this.selected}>${g.name}</option>`,
                 )}
@@ -284,14 +376,26 @@ export class RehlkoEnergyPanel extends LitElement {
             ?disabled=${this.busy} @click=${this.refresh}>${icon(mdiRefresh)}</button>
         </header>
         ${this.connectionError
-          ? html`<div class="banner bad" role="alert">${icon(mdiCloudOffOutline)}<span>${this.connectionError} ${t("connection.retrying")}</span></div>`
+          ? html`<div class="banner bad" role="alert">${icon(mdiCloudOffOutline)}<span>${t("connection.failed")} ${t("connection.retrying")}</span></div>`
           : nothing}
         ${gen ? keyed(generatorKey(gen), this.renderGenerator(gen)) : this.renderEmpty()}
       </div>
       ${this.renderConfirm()}
       ${this.renderEdit()}
-      ${this.toast ? html`<div role="status" class=${`toast ${this.toast.err ? "err" : ""}`}>${this.toast.text}</div>` : nothing}
+      ${this.renderToast(false)}
+      ${this.renderToast(true)}
     `;
+  }
+
+  /**
+   * The toasts' live regions: one for news, one for errors, which interrupt. Both are always on
+   * the page, as a screen reader announces new text in a region it already knows, not a region
+   * that arrives with its text. Each toast is new text, even one that repeats the last.
+   */
+  private renderToast(err: boolean): TemplateResult {
+    const toast = this.toast?.err === err ? this.toast : null;
+    return html`<div class=${`toast ${err ? "err" : ""} ${toast ? "" : "idle"}`} role=${err ? "alert" : "status"}
+      aria-atomic="true">${toast ? keyed(toast.id, html`<span>${toast.text}</span>`) : nothing}</div>`;
   }
 
   private renderEmpty(): TemplateResult {
@@ -504,16 +608,17 @@ export class RehlkoEnergyPanel extends LitElement {
     const canAct = gen.available && !this.connectionError && d.is_connected;
     const canStart = canAct && d.ready_to_run && !d.e_stop_engaged && d.supports_exercise_scheduling;
     const schedulable = d.supports_exercise_scheduling;
+    const target = generatorKey(gen);
 
     return html`<div class="controls">
       <div class="card">
         <h2 class="card-title">${t("controls.remote_exercise")}</h2>
         <div class="btn-row">
-          <button class="action" ?disabled=${!canStart || this.busy || d.is_exercising} @click=${this.askStart}>
+          <button class="action" ?disabled=${!canStart || this.busy || d.is_exercising} @click=${() => this.askStart(target)}>
             ${icon(mdiPlayCircle)} ${t("controls.start")}
           </button>
           <button class="action danger ghost" ?disabled=${!canAct || this.busy || !d.is_exercising}
-            @click=${() => this.call("stop_exercise", {}, "toast.exercise_stopped")}>
+            @click=${() => this.call(target, "stop_exercise", {}, "toast.exercise_stopped")}>
             ${icon(mdiStopCircle)} ${t("controls.stop")}
           </button>
         </div>
@@ -550,9 +655,9 @@ export class RehlkoEnergyPanel extends LitElement {
                 : nothing}
             </div>
             <div class="btn-row spaced">
-              <button class="action" ?disabled=${!canAct || this.busy} @click=${this.saveSchedule}>${icon(mdiCalendarEdit)} ${t("controls.save_schedule")}</button>
+              <button class="action" ?disabled=${!canAct || this.busy} @click=${() => this.saveSchedule(target)}>${icon(mdiCalendarEdit)} ${t("controls.save_schedule")}</button>
               ${d.has_schedule
-                ? html`<button class="action ghost danger" ?disabled=${!canAct || this.busy} @click=${this.askDelete}>${icon(mdiCalendarRemove)} ${t("controls.delete_schedule")}</button>`
+                ? html`<button class="action ghost danger" ?disabled=${!canAct || this.busy} @click=${() => this.askDelete(target)}>${icon(mdiCalendarRemove)} ${t("controls.delete_schedule")}</button>`
                 : nothing}
             </div>
           </div>`
@@ -562,7 +667,7 @@ export class RehlkoEnergyPanel extends LitElement {
         <h2 class="card-title">${t("controls.controller")}</h2>
         <div class="btn-row">
           <button class="action ghost" ?disabled=${!canAct || this.busy}
-            @click=${() => this.call("sync_controller_clock", {}, "toast.clock_synced")}>${icon(mdiClockCheckOutline)} ${t("controls.sync_clock")}</button>
+            @click=${() => this.call(target, "sync_controller_clock", {}, "toast.clock_synced")}>${icon(mdiClockCheckOutline)} ${t("controls.sync_clock")}</button>
         </div>
         <p class="hint">${t("controls.controller_clock", { time: fmtDateTime(gen.details["controllerClockTimestamp"], this.fmt) })}</p>
       </div>
@@ -571,7 +676,7 @@ export class RehlkoEnergyPanel extends LitElement {
         <h2 class="card-title">${t("controls.add_note")}</h2>
         <div class="field"><textarea id="note" aria-label=${t("controls.note_label")} maxlength="2000" rows="2" placeholder=${t("controls.note_placeholder")}></textarea></div>
         <div class="btn-row spaced">
-          <button class="action ghost" ?disabled=${this.busy} @click=${this.saveNote}>${icon(mdiNotePlusOutline)} ${t("controls.add_note_button")}</button>
+          <button class="action ghost" ?disabled=${this.busy} @click=${() => this.saveNote(target)}>${icon(mdiNotePlusOutline)} ${t("controls.add_note_button")}</button>
         </div>
       </div>
 
@@ -583,12 +688,14 @@ export class RehlkoEnergyPanel extends LitElement {
     const account = this.account(gen.entry_id);
     const settings = account?.notification_settings;
     if (!settings) return nothing;
+    // On/off settings only, as the integration's switches; nothing else can be toggled.
+    const toggles = Object.entries(settings).filter((setting): setting is [string, boolean] => typeof setting[1] === "boolean");
     return html`<div class="card">
       <h2 class="card-title">${this.t("controls.notifications")}</h2>
       <div class="grid-2">
-        ${Object.entries(settings).filter(([, v]) => typeof v === "boolean").map(
+        ${toggles.map(
           ([k, v]) => html`<label class="toggle">
-            <input type="checkbox" .checked=${live(v)} ?disabled=${this.busy || !account?.notification_entities?.[k]} @change=${(e: Event) => this.toggleNotify(gen, k, (e.target as HTMLInputElement).checked)} />
+            <input type="checkbox" .checked=${live(v)} ?disabled=${this.busy} @change=${(e: Event) => this.toggleNotify(gen.entry_id, k, (e.target as HTMLInputElement).checked)} />
             <span>${this.notifyLabel(k)}</span>
           </label>`,
         )}
@@ -722,14 +829,15 @@ export class RehlkoEnergyPanel extends LitElement {
     ];
     const present = blocks.filter(([, block]) => block && Object.keys(block).length);
     if (!present.length) return nothing;
+    const target = generatorKey(gen);
     return html`<div class="grid-2">
       ${present.map(([name, block, isSwitch]) => {
-        const params = (block!["parameters"] as PeripheralParam[] | undefined) || [];
+        const params = peripheralParams(block!);
         const editable = canAct && block!["isConnected"] !== false;
         return html`<div class="card">
           <h2 class="card-title">${name}${"isConnected" in block! ? html` <span class="pill">${block!["isConnected"] ? t("profile.connected") : t("profile.offline")}</span>` : nothing}</h2>
           ${params.length
-            ? html`<div class="params">${params.map((p) => this.renderParam(p, editable))}</div>`
+            ? html`<div class="params">${params.map((p) => this.renderParam(target, p, editable))}</div>`
             : isSwitch
               ? html`<div class="kv">
                   ${this.kv(t("profile.model"), block!["modelNo"] ?? "—")}
@@ -743,19 +851,19 @@ export class RehlkoEnergyPanel extends LitElement {
   }
 
   /** One load-module or PIM setting: a switch for on/off values, and an editor for the rest. */
-  private renderParam(param: PeripheralParam, editable: boolean): TemplateResult {
+  private renderParam(target: string, param: PeripheralParam, editable: boolean): TemplateResult {
     const name = String(param.displayName ?? `#${param.definitionId}`);
-    const writable = editable && !param.isReadOnly && param.definitionId !== undefined;
+    const writable = editable && !param.isReadOnly;
     const value = param.value;
     return html`<div class="param">
       <span class="key">${name}</span>
       ${writable && typeof value === "boolean"
         ? html`<input type="checkbox" aria-label=${name} .checked=${live(value)} ?disabled=${this.busy}
-            @change=${(e: Event) => this.setParam(param, (e.target as HTMLInputElement).checked)} />`
+            @change=${(e: Event) => this.setParam(target, param, (e.target as HTMLInputElement).checked)} />`
         : html`<span class="val">${this.paramValue(value)}</span>`}
       ${writable
         ? html`<button class="icon-button small" title=${this.t("profile.edit", { name })} aria-label=${this.t("profile.edit", { name })}
-            ?disabled=${this.busy} @click=${() => this.openEdit(param, name)}>${icon(mdiPencil)}</button>`
+            ?disabled=${this.busy} @click=${() => this.openEdit(target, param, name)}>${icon(mdiPencil)}</button>`
         : nothing}
     </div>`;
   }
@@ -882,8 +990,10 @@ export class RehlkoEnergyPanel extends LitElement {
   }
 
   private refresh(): void {
+    const gen = this.current;
     if (this.connectionError) void this.subscribe();
-    else void this.call("refresh", {}, "toast.refreshed");
+    else if (!gen) this.showToast(this.t("toast.no_device"), true);
+    else void this.call(generatorKey(gen), "refresh", {}, "toast.refreshed");
   }
 
   private navigate(event: MouseEvent, path: string): void {
@@ -916,19 +1026,19 @@ export class RehlkoEnergyPanel extends LitElement {
     this.confirm = confirm;
   }
 
-  private askStart(): void {
+  private askStart(target: string): void {
     this.ask({
       title: this.t("confirm.start.title"), text: this.t("confirm.start.text"),
       action: this.t("confirm.start.action"), danger: false,
-      run: () => void this.call("start_exercise", {}, "toast.exercise_started"),
+      run: () => void this.call(target, "start_exercise", {}, "toast.exercise_started"),
     });
   }
 
-  private askDelete(): void {
+  private askDelete(target: string): void {
     this.ask({
       title: this.t("confirm.delete.title"), text: this.t("confirm.delete.text"),
       action: this.t("confirm.delete.action"), danger: true,
-      run: () => void this.call("delete_exercise_schedule", {}, "toast.schedule_deleted"),
+      run: () => void this.call(target, "delete_exercise_schedule", {}, "toast.schedule_deleted"),
     });
   }
 
@@ -955,9 +1065,9 @@ export class RehlkoEnergyPanel extends LitElement {
     this.restoreFocus = this.renderRoot instanceof ShadowRoot ? this.renderRoot.activeElement as HTMLElement | null : null;
   }
 
-  private openEdit(param: PeripheralParam, name: string): void {
+  private openEdit(target: string, param: PeripheralParam, name: string): void {
     this.rememberFocus();
-    this.editing = { definitionId: param.definitionId, name, value: param.value };
+    this.editing = { target, definitionId: param.definitionId, name, value: param.value };
   }
 
   private closeEdit(): void {
@@ -969,8 +1079,8 @@ export class RehlkoEnergyPanel extends LitElement {
     else this.keepFocusInDialog(e);
   }
 
-  private async setParam(param: PeripheralParam, value: unknown): Promise<void> {
-    await this.call("set_peripheral_value", { definition_id: String(param.definitionId), value }, "toast.setting_saved");
+  private async setParam(target: string, param: PeripheralParam, value: unknown): Promise<void> {
+    await this.call(target, "set_peripheral_value", { definition_id: String(param.definitionId), value }, "toast.setting_saved");
     // Put the switch back if the write failed and no new snapshot corrects it.
     this.requestUpdate();
   }
@@ -994,16 +1104,19 @@ export class RehlkoEnergyPanel extends LitElement {
       }
     }
     this.editing = null;
+    // Both writes go to the generator the editor was opened for, whatever is selected by the
+    // time the rename (which waits for a full refresh) is done.
+    const { target } = editing;
     const definition_id = String(editing.definitionId);
-    if (name !== editing.name && !(await this.call("rename_peripheral", { definition_id, name }, "toast.setting_saved"))) return;
-    if (value !== editing.value) await this.call("set_peripheral_value", { definition_id, value }, "toast.setting_saved");
+    if (name !== editing.name && !(await this.call(target, "rename_peripheral", { definition_id, name }, "toast.setting_saved"))) return;
+    if (value !== editing.value) await this.call(target, "set_peripheral_value", { definition_id, value }, "toast.setting_saved");
   }
 
   private field<T extends HTMLElement>(id: string): T | null {
     return this.renderRoot.querySelector<T>(`#${id}`);
   }
 
-  private async saveSchedule(): Promise<void> {
+  private async saveSchedule(target: string): Promise<void> {
     for (const input of this.renderRoot.querySelectorAll<HTMLInputElement>(".field input")) {
       if (!input.reportValidity()) return;
     }
@@ -1023,37 +1136,37 @@ export class RehlkoEnergyPanel extends LitElement {
       }
       data.next_start = timestamp.toISOString();
     }
-    await this.call("set_exercise_schedule", data, "toast.schedule_saved");
+    await this.call(target, "set_exercise_schedule", data, "toast.schedule_saved");
   }
 
-  private async saveNote(): Promise<void> {
+  private async saveNote(target: string): Promise<void> {
     const el = this.field<HTMLTextAreaElement>("note");
     const note = el?.value.trim();
     if (!note) {
       this.showToast(this.t("toast.note_required"), true);
       return;
     }
-    if (await this.call("add_maintenance_note", { note }, "toast.note_added") && el) el.value = "";
+    if (await this.call(target, "add_maintenance_note", { note }, "toast.note_added") && el) el.value = "";
   }
 
-  private async toggleNotify(gen: Generator, key: string, enabled: boolean): Promise<void> {
-    if (this.busy) return;
-    const account = this.account(gen.entry_id);
-    const entityId = account?.notification_entities?.[key];
-    if (!entityId) {
-      this.showToast(this.t("toast.notify_unavailable"), true);
+  /** Turns an account's notification setting on or off. Not through its switch entity:
+   *  `switch.turn_on` skips a disabled or unavailable entity without an error. */
+  private async toggleNotify(entryId: string, key: string, enabled: boolean): Promise<void> {
+    const hass = this.hass;
+    if (this.busy || !hass) return;
+    const failure = await this.request(
+      () => hass.callWS({ type: "rehlko_energy/set_notification", entry_id: entryId, key, enabled }),
+    );
+    // Show the server's value: after a failure no new snapshot may come to restore it.
+    this.requestUpdate();
+    if (!failure) {
+      this.showToast(this.t("toast.setting_saved"));
       return;
     }
-    this.busy = true;
-    try {
-      await this.hass!.callService("switch", enabled ? "turn_on" : "turn_off", { entity_id: entityId });
-    } catch (err) {
-      this.showToast(errorMessage(err, this.t("toast.setting_failed")), true);
-    } finally {
-      this.busy = false;
-      // Restore the server value even when no new snapshot was emitted after a failure.
-      this.requestUpdate();
-    }
+    const code = (failure.err as RequestError | null)?.code;
+    this.showToast(code === "not_found" || code === "not_supported"
+      ? this.t("toast.notify_unavailable")
+      : await this.errorText(failure.err, this.t("toast.setting_failed")), true);
   }
 }
 

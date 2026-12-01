@@ -22,6 +22,8 @@ PARALLEL_UPDATES = 1
 class RehlkoButtonDescription(ButtonEntityDescription):
     press_fn: Callable[[RehlkoCoordinator, int], Awaitable[None]]
     available_fn: Callable[[GeneratorData], bool] = lambda g: True
+    # Wanted most when reads fail: available whenever the generator is known.
+    retry: bool = False
 
 
 BUTTONS: tuple[RehlkoButtonDescription, ...] = (
@@ -49,6 +51,7 @@ BUTTONS: tuple[RehlkoButtonDescription, ...] = (
         translation_key="refresh",
         entity_category=EntityCategory.DIAGNOSTIC,
         press_fn=lambda c, d: c.async_refresh_everything(),
+        retry=True,
     ),
 )
 
@@ -78,6 +81,8 @@ class RehlkoButton(RehlkoEntity, ButtonEntity):
     @property
     def available(self) -> bool:
         gen = self.gen
+        if self.entity_description.retry:
+            return gen is not None
         return super().available and gen is not None and self.entity_description.available_fn(gen)
 
     async def async_press(self) -> None:

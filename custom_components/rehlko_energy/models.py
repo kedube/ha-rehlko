@@ -229,15 +229,28 @@ class GeneratorData:
 
     @property
     def e_stop_engaged(self) -> bool:
+        """Whether the emergency stop is pressed.
+
+        An active alert says so. Failing that, the newest notification being an emergency stop
+        counts only while the generator is not ready to run: releasing the stop clears the
+        alert but need not send a notification, and that notification can stay the newest for
+        weeks.
+        """
         for alert in self.alerts:
             if alert.get("deviceEventId") == "EmergencyStop" or alert.get("isEStopEvent"):
                 return True
+        if self.ready_to_run:
+            return False
         return any(n.get("isEStopEvent") for n in self.notifications[:1])
 
     @property
     def is_active(self) -> bool:
-        """Worth polling quickly: running, exercising, or the home is on generator power."""
-        return (
+        """Worth polling quickly: running, exercising, or the home is on generator power.
+
+        Not while the controller is offline: the service repeats its last readings then, and
+        polling quickly would not bring news sooner.
+        """
+        return self.is_connected and (
             self.is_running
             or self.is_exercising
             or self.on_generator_power

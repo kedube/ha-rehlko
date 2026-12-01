@@ -45,7 +45,7 @@ const connection: HomeAssistant["connection"] = {
   async subscribeMessage<T>(callback: (message: T) => void) {
     send = callback as (snapshot: Snapshot) => void;
     send(snapshot);
-    return () => { send = undefined; };
+    return async () => { send = undefined; };
   },
   async sendMessagePromise<T>() { return {} as T; },
 };
@@ -64,7 +64,7 @@ function hass(): HomeAssistant {
     dockedSidebar: "docked",
     localize: (key: string) => strings[key] ?? "",
     async callService() { throw { message: "Preview only — no action was sent." }; },
-    async callWS<T>() { return snapshot as T; },
+    async callWS() { throw { message: "Preview only — no action was sent." }; },
   };
 }
 
@@ -160,10 +160,6 @@ function update(): void {
   snapshot = sampleSnapshot(state === "Empty" ? [] : [demoGenerator(state, control("model").value)]);
   snapshot.accounts[0].notification_settings = {
     sendShutdowns: true, sendWarnings: true, sendGeneratorRunningNotices: true, sendMaintenanceNotices: false,
-  };
-  snapshot.accounts[0].notification_entities = {
-    sendShutdowns: "switch.demo_shutdowns", sendWarnings: "switch.demo_warnings",
-    sendGeneratorRunningNotices: "switch.demo_running", sendMaintenanceNotices: "switch.demo_maintenance",
   };
   applyTheme();
   document.documentElement.lang = control("lang").value;

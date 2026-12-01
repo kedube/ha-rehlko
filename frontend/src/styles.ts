@@ -384,6 +384,8 @@ export const panelStyles = css`
     z-index: 40;
   }
   .toast.err { background: var(--rk-bad); }
+  /* An empty live region: kept on the page (and so known to screen readers), but not seen. */
+  .toast.idle { padding: 0; background: none; box-shadow: none; pointer-events: none; }
 
   .empty { color: var(--rk-muted); font-size: 14px; line-height: 1.5; padding: 20px 0; text-align: center; }
   .card.empty { padding: 32px 20px; }

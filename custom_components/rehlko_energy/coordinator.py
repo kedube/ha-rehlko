@@ -21,6 +21,7 @@ from homeassistant.exceptions import (
     ServiceValidationError,
 )
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -65,9 +66,12 @@ SEEN_SAVE_DELAY = 1  # seconds; written before a crash or power cut could repeat
 SEEN_FEEDS = ("events", "alerts", "notifications")
 SEEN_META = "meta"  # beside a generator's id lists: how each feed was last read
 META_FIELDS = ("window", "since")
-# A generator must be missing from this many consecutive successful account reads before its
-# devices are removed, so one odd answer from the service cannot discard anyone's entities.
+# A generator must be missing from this many consecutive successful account reads, and for at
+# least STALE_AFTER, before its devices are removed: one odd answer from the service, or a
+# short fault answered several times (a write is read back at once and again seconds later),
+# cannot discard anyone's entities.
 STALE_POLLS = 3
+STALE_AFTER = timedelta(hours=1)
 MAX_BURST = 25  # most items fired from one feed in one refresh (e.g. after downtime)
 FOLLOW_UP_REFRESHES = (8, 25, 60)  # seconds after a write; the controller lags the cloud
 ALL_FEEDS = frozenset({"events", "alerts", "notifications"})
@@ -426,6 +430,7 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         self._slow_read: set[int] = set()
         self._force_feeds: set[int] = set()
         self._feed_listeners: list[Callable[[FeedItem], None]] = []
+        self._removal_listeners: list[Callable[[int], None]] = []
         self._follow_ups: list[CALLBACK_TYPE] = []
         self._definitions: dict[tuple[int, str, str], Any] = {}
         self._notification_lock = asyncio.Lock()
@@ -433,7 +438,11 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         self._device_locks: dict[int, asyncio.Lock] = {}  # one device PUT (and refresh) at a time
         self._last_good: dict[int, GeneratorData] = {}  # last connected reading with details
         self._unreachable: set[int] = set()  # generators whose details call is failing
-        self._absent: dict[int, int] = {}  # generator id -> consecutive polls it was missing
+        # Whether the API-key repair issue may be up: cleared at the first good read after setup
+        # too, in case it was raised before the entry was reloaded (with new app credentials).
+        self._api_refused_shown = True
+        # Generator id -> consecutive polls it was missing, and when (monotonic) it went missing.
+        self._absent: dict[int, tuple[int, float]] = {}
 
     # ------------------------------------------------------------------ lifecycle
     async def _async_setup(self) -> None:
@@ -453,6 +462,18 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         def _remove() -> None:
             if listener in self._feed_listeners:
                 self._feed_listeners.remove(listener)
+
+        return _remove
+
+    @callback
+    def async_add_removal_listener(self, listener: Callable[[int], None]) -> CALLBACK_TYPE:
+        """Call `listener(generator id)` after a departed generator's devices were removed."""
+        self._removal_listeners.append(listener)
+
+        @callback
+        def _remove() -> None:
+            if listener in self._removal_listeners:
+                self._removal_listeners.remove(listener)
 
         return _remove
 
@@ -478,12 +499,17 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         except RehlkoAuthError as err:
             raise _auth_failed(err) from err
         except RehlkoError as err:
+            if isinstance(err, RehlkoApiError) and err.status == 403:
+                # Signed in, and the account's own list refused: the API key, not the account.
+                # Nothing a retry or a new password can fix, so it is said where admins look.
+                self._async_api_refused(True)
             raise UpdateFailed(
                 f"Rehlko service unavailable: {err}",
                 translation_domain=DOMAIN,
                 translation_key="unavailable",
                 translation_placeholders={"message": str(err)},
             ) from err
+        self._async_api_refused(False)
 
         now = time.monotonic()
         was_active = previous is not None and any(g.is_active for g in previous.generators.values())
@@ -516,7 +542,7 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
                     gen.feeds_updated = old.feeds_updated
                 generators[device_id] = gen
 
-        self._async_remove_stale_devices(set(generators))
+        self._async_remove_stale_devices(set(generators), now)
         self._forget_departed(set(generators))
         # Due by each generator's own record: never read, forced by a write, or its interval
         # is up. Not by what the data lacks: a generator whose details or a feed keep failing
@@ -579,7 +605,24 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         return data
 
     @callback
-    def _async_remove_stale_devices(self, present: set[int]) -> None:
+    def _async_api_refused(self, refused: bool) -> None:
+        """Raise, or clear, the repair issue saying the API refuses the app's API key."""
+        issue_id = api_refused_issue_id(self.config_entry.entry_id)
+        if refused:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key="api_refused",
+            )
+        elif self._api_refused_shown:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        self._api_refused_shown = refused
+
+    @callback
+    def _async_remove_stale_devices(self, present: set[int], now: float) -> None:
         """Drop the devices of generators that have left the account."""
         registry = dr.async_get(self.hass)
         devices: dict[int, list[dr.DeviceEntry]] = {}
@@ -592,10 +635,16 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         # A generator with no devices left (removed by hand) can still have a seen record.
         tracked = set(devices) | self.seen.device_ids()
         missing = tracked - present if present else set()
-        self._absent = {gid: self._absent.get(gid, 0) + 1 for gid in missing}
-        for generator_id, count in self._absent.items():
-            if count < STALE_POLLS:
+        absent: dict[int, tuple[int, float]] = {}
+        for gid in missing:
+            count, since = self._absent.get(gid, (0, now))
+            absent[gid] = (count + 1, since)
+        self._absent = absent
+        removed: list[int] = []
+        for generator_id, (count, since) in self._absent.items():
+            if count < STALE_POLLS or now - since < STALE_AFTER.total_seconds():
                 continue
+            removed.append(generator_id)
             self.seen.forget(generator_id)
             for device in devices.get(generator_id, []):
                 _LOGGER.info("Removing %s: it is no longer on the account", device.name)
@@ -608,6 +657,11 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
                 else:
                     registry.async_update_device(device.id, remove_config_entry_id=entry_id)
             self._unreachable.discard(generator_id)
+        for generator_id in removed:
+            # Not tracked any more (no devices, nothing seen): counted afresh if it returns.
+            del self._absent[generator_id]
+            for listener in list(self._removal_listeners):
+                listener(generator_id)
 
     def _forget_departed(self, present: set[int]) -> None:
         """Drop the schedules of generators the account no longer lists."""
@@ -998,11 +1052,14 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         await self._async_call(self.client.set_controller_clock(device_id, value))
         await self._async_after_write(device_id)
 
-    async def async_set_peripheral_value(
-        self, device_id: int, definition_id: Any, value: Any
-    ) -> None:
-        gen = self.generator(device_id)
-        self._require_online(gen)
+    @staticmethod
+    def _attached_parameter(gen: GeneratorData, definition_id: Any) -> dict[str, Any]:
+        """The generator's load-module or PIM setting, if its module is attached.
+
+        An id the generator does not have is refused, not passed on: it could be another
+        generator's (an action aimed at the wrong device), or a spelling of one (`01`) that would
+        get past the checks below.
+        """
         kind, param = next(
             (
                 (k, p)
@@ -1011,35 +1068,49 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
             ),
             (None, None),
         )
-        if kind is not None and param is not None:
-            name = str(param.get("displayName") or definition_id)
-            if param.get("isReadOnly"):
+        if kind is None or param is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_setting",
+                translation_placeholders={"name": gen.name, "definition_id": str(definition_id)},
+            )
+        # The service still lists a detached module's settings; the panel locks them too.
+        if not gen.peripheral_connected(kind):
+            name = {"name": str(param.get("displayName") or definition_id)}
+            if kind == "loadShed":
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
-                    translation_key="read_only",
-                    translation_placeholders={"name": name},
+                    translation_key="load_module_disconnected",
+                    translation_placeholders=name,
                 )
-            # The service still lists a detached module's settings; the panel locks them too.
-            if not gen.peripheral_connected(kind):
-                if kind == "loadShed":
-                    raise HomeAssistantError(
-                        translation_domain=DOMAIN,
-                        translation_key="load_module_disconnected",
-                        translation_placeholders={"name": name},
-                    )
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN,
-                    translation_key="pim_disconnected",
-                    translation_placeholders={"name": name},
-                )
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="pim_disconnected",
+                translation_placeholders=name,
+            )
+        return param
+
+    async def async_set_peripheral_value(
+        self, device_id: int, definition_id: Any, value: Any
+    ) -> None:
+        gen = self.generator(device_id)
+        self._require_online(gen)
+        param = self._attached_parameter(gen, definition_id)
+        if param.get("isReadOnly"):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="read_only",
+                translation_placeholders={"name": str(param.get("displayName") or definition_id)},
+            )
         await self._async_call(self.client.set_peripheral_value(device_id, definition_id, value))
         await self._async_after_write(device_id)
 
     async def async_rename_peripheral(self, device_id: int, definition_id: Any, name: str) -> None:
-        self.generator(device_id)
+        gen = self.generator(device_id)
         name = name.strip()
         if not name:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="empty_name")
+        self._attached_parameter(gen, definition_id)
         await self._async_call(self.client.rename_peripheral(device_id, definition_id, name))
         await self._async_after_write(device_id)
 
@@ -1084,17 +1155,24 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
     async def async_get_parameter_definitions(self, device_id: int, kind: str, serial: str) -> Any:
         self.generator(device_id)
         key = (device_id, kind, serial)
-        if key not in self._definitions:
-            self._definitions[key] = await self._async_call(
-                self.client.get_parameter_definitions(device_id, kind, serial)
-            )
-        return self._definitions[key]
+        if key in self._definitions:
+            return self._definitions[key]
+        definitions = await self._async_call(
+            self.client.get_parameter_definitions(device_id, kind, serial)
+        )
+        if definitions:  # an empty answer is asked again next time, not kept
+            self._definitions[key] = definitions
+        return definitions
 
     async def async_refresh_everything(self) -> None:
         if self.data:
             self._force_feeds.update(self.data.generators)
         self._last_slow = None
         await self.async_refresh()
+
+
+def api_refused_issue_id(entry_id: str) -> str:
+    return f"api_refused_{entry_id}"
 
 
 def _set_or(value: Any, default: str) -> str:

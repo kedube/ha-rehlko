@@ -22,7 +22,6 @@
     "Leave empty to keep the stored value.": "Pozostaw puste, aby zachować zapisaną wartość.",
     "The email or password was not accepted.": "Adres e-mail lub hasło nie zostały zaakceptowane.",
     "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.": "Usługa logowania Rehlko odrzuciła logowanie hasłem dla tego konta. Dzieje się tak, gdy konto wymaga uwierzytelniania wieloskładnikowego, którego ta integracja nie może przeprowadzić.",
-    "The sign-in service rejected the app's client ID or client secret.": "Usługa logowania odrzuciła identyfikator klienta lub sekret klienta aplikacji.",
     "Enter all three app credentials, or leave all three empty to use the built-in ones.": "Wprowadź wszystkie trzy dane uwierzytelniające aplikacji albo pozostaw wszystkie trzy pola puste, aby używać wbudowanych.",
     "Signed in, but the API rejected the request; check the API key.": "Zalogowano, ale API odrzuciło żądanie; sprawdź klucz API.",
     "Could not reach the Rehlko service.": "Nie można połączyć się z usługą Rehlko.",
@@ -329,13 +328,17 @@
     "Return the maintenance notes and schedule.": "Zwraca notatki z konserwacji i jej harmonogram.",
     "Get notifications": "Pobierz powiadomienia",
     "Return the app notifications for the generator.": "Zwraca powiadomienia aplikacji dotyczące agregatu.",
-    "The most notifications to return, newest first.": "Maksymalna liczba zwracanych powiadomień, od najnowszych.",
     "Get generator data": "Pobierz dane agregatu",
     "Return the raw device and details payloads as the service sent them.": "Zwraca surowe dane urządzenia i jego szczegółów w postaci przesłanej przez usługę.",
     "Get parameter definitions": "Pobierz definicje parametrów",
     "Return the controller's parameter catalogue (names, types, ranges, units).": "Zwraca katalog parametrów sterownika (nazwy, typy, zakresy, jednostki).",
     "Controller": "Sterownik",
-    "The generator's controller or the transfer switch's.": "Sterownik agregatu lub przełącznika zasilania."
+    "The generator's controller or the transfer switch's.": "Sterownik agregatu lub przełącznika zasilania.",
+    "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.": "Usługa logowania odrzuciła identyfikator klienta lub sekret klienta aplikacji. Wprowadź aktualne dane aplikacji w sekcji Dane uwierzytelniające aplikacji.",
+    "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says.": "Maksymalna liczba zwracanych powiadomień, od najnowszych. Integracja przechowuje ich tyle, ile podaje jej opcja „Liczba powiadomień pobieranych dla każdego agregatu”.",
+    "{name} has no load-module or PIM setting {definition_id}.": "{name} nie ma ustawienia {definition_id} modułu odciążania ani PIM.",
+    "Rehlko's service refuses the app's API key": "Usługa Rehlko odrzuca klucz API aplikacji",
+    "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials.": "Logowanie do konta się powiodło, ale usługa Rehlko odmówiła wyświetlenia listy agregatów (HTTP 403). Rehlko prawdopodobnie zmieniło klucz API aplikacji. Zaktualizuj integrację; dopóki żadne wydanie nie zawiera nowego klucza, otwórz Zmień konfigurację we wpisie Rehlko Energy Management i wprowadź aktualne dane aplikacji w sekcji Dane uwierzytelniające aplikacji."
   },
   "overrides": {
     "entity.sensor.cellular_data_status.state.active": "Aktywne",

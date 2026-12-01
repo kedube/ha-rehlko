@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -117,14 +118,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: RehlkoConfigEntry) -> bo
     coordinator = RehlkoCoordinator(hass, entry, build_client(hass, entry, app))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
-    options_at_setup = dict(entry.options)
-
-    async def _options_changed(hass: HomeAssistant, changed: ConfigEntry) -> None:
-        # Token rotation also updates the entry; only option changes need a reload.
-        if dict(changed.options) != options_at_setup:
-            await hass.config_entries.async_reload(changed.entry_id)
-
-    entry.async_on_unload(entry.add_update_listener(_options_changed))
+    # Changed options reload the entry through the options flow (OptionsFlowWithReload), and
+    # reauth / reconfigure reload it themselves: no update listener, which would also run at
+    # every token rotation.
     entry.async_on_unload(coordinator.async_shutdown_follow_ups)
     entry.async_on_unload(coordinator.seen.async_close)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -136,9 +132,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: RehlkoConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RehlkoConfigEntry) -> None:
-    """Forget which feed items were announced for this account."""
-    from .coordinator import SeenTracker
+    """Forget which feed items were announced for this account, and its repair issue."""
+    from .coordinator import SeenTracker, api_refused_issue_id
 
+    ir.async_delete_issue(hass, DOMAIN, api_refused_issue_id(entry.entry_id))
     await SeenTracker(hass, entry.entry_id).async_remove()
 
 

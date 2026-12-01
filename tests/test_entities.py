@@ -426,3 +426,148 @@ def test_energy_counts_nothing_while_the_engine_is_stopped(sample_gen: Generator
     sample_gen.details_updated = start + timedelta(seconds=180)
     sensor._integrate()
     assert sensor.native_value == pytest.approx(0.06)
+
+
+def _sensor(coord: FakeCoordinator, key: str) -> sensor_mod.RehlkoSensor:
+    return sensor_mod.RehlkoSensor(coord, 1, next(d for d in sensor_mod.SENSORS if d.key == key))
+
+
+def _binary(coord: FakeCoordinator, key: str) -> bs.RehlkoBinarySensor:
+    return bs.RehlkoBinarySensor(coord, 1, next(d for d in bs.BINARY_SENSORS if d.key == key))
+
+
+def test_live_readings_are_unavailable_while_the_generator_is_offline(
+    sample_gen: GeneratorData,
+) -> None:
+    coord = FakeCoordinator(sample_gen)
+    live = [_sensor(coord, "utility_voltage"), _sensor(coord, "generator_load")]
+    live += [_binary(coord, "running"), _binary(coord, "utility_power")]
+    kept = [_sensor(coord, "status"), _sensor(coord, "model"), _sensor(coord, "total_runtime")]
+    connected = _binary(coord, "connected")
+    assert all(entity.available for entity in [*live, *kept, connected])
+    # Offline, the service goes on repeating the last readings: they are not shown as current.
+    sample_gen.device.update(isConnected=False, status="Offline")
+    assert not any(entity.available for entity in live)
+    assert all(entity.available for entity in kept)
+    assert connected.available and connected.is_on is False
+
+
+def test_the_account_list_and_feeds_are_shown_when_the_details_read_fails(
+    sample_gen: GeneratorData,
+) -> None:
+    from custom_components.rehlko_energy import button as button_mod
+    from custom_components.rehlko_energy import event as event_mod
+
+    coord = FakeCoordinator(sample_gen)
+    sample_gen.details_available = False
+    assert not _sensor(coord, "battery_voltage").available
+    assert not _sensor(coord, "total_runtime").available
+    for entity in (
+        _sensor(coord, "status"),
+        _sensor(coord, "last_event"),
+        _sensor(coord, "last_connected"),
+        _binary(coord, "connected"),
+        _binary(coord, "active_alerts"),
+        event_mod.RehlkoEvent(coord, 1, event_mod.EVENTS[0]),
+    ):
+        assert entity.available, entity.entity_description.key
+    # The Refresh button is wanted most when reads fail, even the whole poll.
+    buttons = {d.key: button_mod.RehlkoButton(coord, 1, d) for d in button_mod.BUTTONS}
+    coord.last_update_success = False
+    assert buttons["refresh"].available
+    assert not buttons["start_exercise"].available
+
+
+def test_an_alert_event_keeps_its_own_event_type(sample_gen: GeneratorData) -> None:
+    from unittest.mock import patch
+
+    from custom_components.rehlko_energy import event as event_mod
+    from custom_components.rehlko_energy.coordinator import FEED_ALERT, FEED_ALERT_CLEARED, FeedItem
+
+    entity = event_mod.RehlkoEvent(FakeCoordinator(sample_gen), 1, event_mod.EVENTS[1])
+    alert = sample_gen.alerts[0] | {"type": "warning"}
+    with patch.object(entity, "async_write_ha_state"):
+        for feed, kind in ((FEED_ALERT, "raised"), (FEED_ALERT_CLEARED, "cleared")):
+            entity._on_feed(FeedItem(feed, sample_gen, alert, kind))
+            # Home Assistant lays the event's data over `event_type`: the service's own type
+            # of the alert must not take its place.
+            assert entity.state_attributes["event_type"] == kind
+            assert entity.state_attributes["item_type"] == "warning"
+
+
+def test_energy_counts_nothing_while_the_generator_is_offline(sample_gen: GeneratorData) -> None:
+    sensor = sensor_mod.EnergyProducedSensor(FakeCoordinator(sample_gen), 1)
+    start = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
+    sample_gen.device.update(isConnected=True, status="Running")
+    sample_gen.details.update(engineState="Running", generatorLoadW=5400)
+
+    def poll(seconds: int) -> float:
+        sample_gen.details_updated = start + timedelta(seconds=seconds)
+        sensor._integrate()
+        return sensor.native_value
+
+    poll(0)
+    assert poll(60) == pytest.approx(0.09)  # 5.4 kW for a minute
+    # It loses its connection while running; the service repeats "Running" and 5.4 kW.
+    sample_gen.device.update(isConnected=False, status="Offline")
+    for seconds in range(120, 3600, 60):
+        assert poll(seconds) == pytest.approx(0.09)
+    # Back: the gap is not bridged, and counting resumes from the next reading.
+    sample_gen.device.update(isConnected=True, status="Running")
+    assert poll(3660) == pytest.approx(0.09)
+    assert poll(3720) == pytest.approx(0.18)
+
+
+def test_runtime_since_maintenance_restarts_at_each_service() -> None:
+    from homeassistant.components.sensor import SensorStateClass
+
+    description = next(d for d in sensor_mod.SENSORS if d.key == "runtime_since_maintenance")
+    # A total that only grows between resets: a drop to 0 is a new cycle, not a negative change.
+    assert description.state_class is SensorStateClass.TOTAL_INCREASING
+
+
+def _info(info: Any, field: str) -> Any:
+    # A TypedDict on older Home Assistant, a dataclass on newer.
+    return info.get(field) if isinstance(info, dict) else getattr(info, field)
+
+
+def test_the_device_page_and_the_update_agree_on_the_firmware(sample_gen: GeneratorData) -> None:
+    from custom_components.rehlko_energy import update as update_mod
+    from custom_components.rehlko_energy.entity import generator_device_info
+
+    update = update_mod.FirmwareUpdate(FakeCoordinator(sample_gen), 1)
+    assert _info(generator_device_info(sample_gen), "sw_version") == update.installed_version
+    assert update.installed_version == sample_gen.device["firmwareVersion"]  # like `versionName`
+
+
+def test_device_registry_fields_are_text(sample_gen: GeneratorData) -> None:
+    from custom_components.rehlko_energy.entity import generator_device_info
+
+    sample_gen.device.update(model=24, serialNumber=4012345, firmwareVersion=3.14, controllerType=7)
+    sample_gen.details["ats"].update(modelNo=200, serialNumber=998877)
+    for info in (generator_device_info(sample_gen), ats_device_info(sample_gen)):
+        for field in ("model", "model_id", "serial_number", "sw_version", "hw_version"):
+            # Newer Home Assistant refuses a number here.
+            assert not isinstance(_info(info, field), (int, float)), field
+
+
+def test_catch_all_times_are_read_in_the_site_time_zone(sample_gen: GeneratorData) -> None:
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.util import dt as dt_util
+
+    sample_gen.details["commissionedTimestamp"] = "2026-11-12T08:00:00"
+    sensor = sensor_mod.ExtraFieldSensor(
+        FakeCoordinator(sample_gen), 1, "details", "commissionedTimestamp"
+    )
+    before = dt_util.get_default_time_zone()
+    dt_util.set_default_time_zone(ZoneInfo("America/Chicago"))
+    try:
+        assert sensor.native_value == "2026-11-12T08:00:00-06:00"
+    finally:
+        dt_util.set_default_time_zone(before)
+
+
+def test_a_dealer_list_of_another_shape_gives_no_dealer(sample_gen: GeneratorData) -> None:
+    sample_gen.device["dealerOrgs"] = {"0": {"name": "Example Power"}}
+    assert sensor_mod._dealer(sample_gen) is None

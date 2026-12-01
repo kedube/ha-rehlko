@@ -215,3 +215,38 @@ async def test_refresh_reads_everything_again(hass, entry, client):
     await call(hass, "refresh", {})
     client.get_me.assert_awaited_once()
     client.get_events.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("action", "extra"),
+    [("set_peripheral_value", {"value": False}), ("rename_peripheral", {"name": "Pool pump"})],
+)
+async def test_a_setting_the_generator_does_not_have_is_refused(hass, entry, client, action, extra):
+    # Another generator's setting (an action aimed at the wrong device), or another spelling of
+    # one of its own that would get past the read-only and detached checks.
+    await entry.runtime_data.async_refresh()
+    sent = AsyncMock()
+    setattr(client, action, sent)
+    for definition_id in ("999", "01"):
+        with pytest.raises(ServiceValidationError) as err:
+            await call(
+                hass,
+                action,
+                {"device_id": device(hass, entry, "1"), "definition_id": definition_id, **extra},
+            )
+        assert err.value.translation_key == "unknown_setting"
+    sent.assert_not_awaited()
+
+
+async def test_a_setting_of_a_detached_module_cannot_be_renamed(hass, entry, client):
+    client.get_device.return_value["pim"]["isConnected"] = False
+    await entry.runtime_data.async_refresh()
+    client.rename_peripheral = AsyncMock()
+    with pytest.raises(HomeAssistantError) as err:
+        await call(
+            hass,
+            "rename_peripheral",
+            {"device_id": device(hass, entry, "1"), "definition_id": "2", "name": "Pool pump"},
+        )
+    assert err.value.translation_key == "pim_disconnected"
+    client.rename_peripheral.assert_not_awaited()

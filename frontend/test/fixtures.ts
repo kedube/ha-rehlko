@@ -25,7 +25,6 @@ export function sampleGenerator(overrides: Partial<Generator> = {}): Generator {
 }
 
 export function sampleSnapshot(generators = [sampleGenerator()]): Snapshot {
-  return { generators, accounts: [{ entry_id: "account-1", title: "Demo account", loaded: true,
-    last_update_success: true, notification_settings: { sendWarnings: true },
-    notification_entities: { sendWarnings: "switch.demo_warnings" } }] };
+  return { generators, accounts: [{ entry_id: "account-1", loaded: true,
+    last_update_success: true, notification_settings: { sendWarnings: true } }] };
 }

@@ -35,6 +35,22 @@
         },
         "data_description": {
           "password": "Wordt opgeslagen in Home Assistant, zodat de integratie opnieuw kan inloggen wanneer de sessie verloopt."
+        },
+        "sections": {
+          "app_credentials": {
+            "name": "App-inloggegevens",
+            "description": "Alleen nodig als de in de integratie ingebouwde app-inloggegevens niet meer werken. Laat alle drie de velden leeg om de ingebouwde gegevens te gebruiken.",
+            "data": {
+              "client_id": "OAuth-client-ID",
+              "client_secret": "OAuth-clientgeheim",
+              "api_key": "API-sleutel"
+            },
+            "data_description": {
+              "client_id": "CLIENT_ID in het configuratiebestand van de app.",
+              "client_secret": "Laat leeg om de opgeslagen waarde te behouden.",
+              "api_key": "Laat leeg om de opgeslagen waarde te behouden."
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,7 +83,7 @@
     "error": {
       "invalid_auth": "Het e-mailadres of wachtwoord is niet geaccepteerd.",
       "sign_in_denied": "De aanmeldservice van Rehlko heeft het inloggen met een wachtwoord voor dit account geweigerd. Dat gebeurt wanneer het account meervoudige verificatie vereist, die deze integratie niet kan uitvoeren.",
-      "invalid_app_credentials": "De inlogdienst heeft de client-ID of het clientgeheim van de app geweigerd.",
+      "invalid_app_credentials": "De inlogdienst heeft de client-ID of het clientgeheim van de app geweigerd. Voer onder App-inloggegevens de huidige inloggegevens van de app in.",
       "incomplete_app_credentials": "Vul alle drie de app-inloggegevens in, of laat ze alle drie leeg om de ingebouwde gegevens te gebruiken.",
       "invalid_api_key": "Ingelogd, maar de API heeft het verzoek geweigerd; controleer de API-sleutel.",
       "cannot_connect": "Kan de Rehlko-dienst niet bereiken.",
@@ -787,6 +803,9 @@
     "pim_disconnected": {
       "message": "De PIM is niet verbonden, dus {name} kan niet worden gewijzigd."
     },
+    "unknown_setting": {
+      "message": "{name} heeft geen instelling {definition_id} van de lastafschakelmodule of de PIM."
+    },
     "device_not_found": {
       "message": "Apparaat {device_id} is niet gevonden."
     },
@@ -798,6 +817,12 @@
     },
     "no_serial": {
       "message": "De dienst heeft geen serienummer voor die controller doorgegeven."
+    }
+  },
+  "issues": {
+    "api_refused": {
+      "title": "De Rehlko-dienst weigert de API-sleutel van de app",
+      "description": "Het account is ingelogd, maar de Rehlko-dienst weigerde de generatoren op te sommen (HTTP 403). Waarschijnlijk heeft Rehlko de API-sleutel van de app gewijzigd. Werk de integratie bij; tot een versie de nieuwe sleutel bevat, open je Opnieuw configureren bij de vermelding Rehlko Energy Management en voer je onder App-inloggegevens de huidige inloggegevens van de app in."
     }
   },
   "services": {
@@ -979,7 +1004,7 @@
         },
         "limit": {
           "name": "Limiet",
-          "description": "Het maximale aantal notificaties dat wordt teruggegeven, nieuwste eerst."
+          "description": "Het maximale aantal notificaties dat wordt teruggegeven, nieuwste eerst. De integratie bewaart er zoveel als haar optie 'Op te halen notificaties per generator' aangeeft."
         }
       }
     },

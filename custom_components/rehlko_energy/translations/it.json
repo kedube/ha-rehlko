@@ -35,6 +35,22 @@
         },
         "data_description": {
           "password": "Viene memorizzata in Home Assistant in modo che l'integrazione possa accedere di nuovo quando la sessione scade."
+        },
+        "sections": {
+          "app_credentials": {
+            "name": "Credenziali dell'app",
+            "description": "Necessario solo se le credenziali dell'app incluse nell'integrazione smettono di funzionare. Lascia vuoti tutti e tre i campi per usare quelle incluse.",
+            "data": {
+              "client_id": "ID client OAuth",
+              "client_secret": "Segreto client OAuth",
+              "api_key": "Chiave API"
+            },
+            "data_description": {
+              "client_id": "CLIENT_ID nel file di configurazione dell'app.",
+              "client_secret": "Lascia vuoto per mantenere il valore salvato.",
+              "api_key": "Lascia vuoto per mantenere il valore salvato."
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,7 +83,7 @@
     "error": {
       "invalid_auth": "L'e-mail o la password non sono state accettate.",
       "sign_in_denied": "Il servizio di accesso di Rehlko ha rifiutato l'accesso con password per questo account. Succede quando l'account richiede l'autenticazione a più fattori, che questa integrazione non può completare.",
-      "invalid_app_credentials": "Il servizio di accesso ha rifiutato l'ID client o il segreto client dell'app.",
+      "invalid_app_credentials": "Il servizio di accesso ha rifiutato l'ID client o il segreto client dell'app. Inserisci le credenziali attuali dell'app in Credenziali dell'app.",
       "incomplete_app_credentials": "Inserisci tutte e tre le credenziali dell'app, oppure lasciale tutte e tre vuote per usare quelle incluse.",
       "invalid_api_key": "Accesso eseguito, ma l'API ha rifiutato la richiesta; controlla la chiave API.",
       "cannot_connect": "Impossibile raggiungere il servizio Rehlko.",
@@ -787,6 +803,9 @@
     "pim_disconnected": {
       "message": "Il PIM non è connesso, quindi non è possibile modificare {name}."
     },
+    "unknown_setting": {
+      "message": "{name} non ha un'impostazione {definition_id} del modulo di distacco carichi o del PIM."
+    },
     "device_not_found": {
       "message": "Il dispositivo {device_id} non è stato trovato."
     },
@@ -798,6 +817,12 @@
     },
     "no_serial": {
       "message": "Il servizio non ha fornito un numero di serie per quella centralina."
+    }
+  },
+  "issues": {
+    "api_refused": {
+      "title": "Il servizio Rehlko rifiuta la chiave API dell'app",
+      "description": "L'accesso all'account è riuscito, ma il servizio Rehlko si è rifiutato di elencarne i generatori (HTTP 403). Probabilmente Rehlko ha cambiato la chiave API dell'app. Aggiorna l'integrazione; finché una versione non include la nuova chiave, apri Riconfigura sulla voce Rehlko Energy Management e inserisci le credenziali attuali dell'app in Credenziali dell'app."
     }
   },
   "services": {
@@ -979,7 +1004,7 @@
         },
         "limit": {
           "name": "Limite",
-          "description": "Il numero massimo di notifiche da restituire, a partire dalle più recenti."
+          "description": "Il numero massimo di notifiche da restituire, a partire dalle più recenti. L'integrazione ne conserva quante ne indica la sua opzione «Notifiche da recuperare per ogni generatore»."
         }
       }
     },

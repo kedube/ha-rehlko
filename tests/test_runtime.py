@@ -24,7 +24,11 @@ from custom_components.rehlko_energy import (
     async_setup_entry,
     build_client,
 )
-from custom_components.rehlko_energy.api import AppCredentials, RehlkoConnectionError
+from custom_components.rehlko_energy.api import (
+    AppCredentials,
+    RehlkoApiError,
+    RehlkoConnectionError,
+)
 from custom_components.rehlko_energy.const import (
     DOMAIN,
     EVENT_ALERT,
@@ -34,6 +38,7 @@ from custom_components.rehlko_energy.const import (
 from custom_components.rehlko_energy.coordinator import (
     FEED_NOTIFICATION,
     FEED_POWER,
+    STALE_AFTER,
     STALE_POLLS,
     RehlkoCoordinator,
 )
@@ -122,8 +127,11 @@ async def test_stale_generator_disables_entities_and_writes(hass, entry, client)
 async def test_what_was_seen_of_a_departed_generator_is_forgotten(hass, entry, client):
     coordinator = RehlkoCoordinator(hass, entry, client)
     coordinator.seen.fresh(2, "events", [{"id": 1}])  # a generator the account no longer lists
-    for _ in range(STALE_POLLS):
-        assert 2 in coordinator.seen.device_ids()
+    with monotonic(10_000.0) as clock:
+        for _ in range(STALE_POLLS):
+            coordinator.data = await coordinator._async_update_data()
+        assert 2 in coordinator.seen.device_ids()  # quick polls: not missing long enough
+        clock.return_value += STALE_AFTER.total_seconds()
         coordinator.data = await coordinator._async_update_data()
     assert coordinator.seen.device_ids() == {1}
 
@@ -444,16 +452,27 @@ async def test_generators_that_leave_the_account_lose_their_devices(
             await coordinator.async_refresh()
         assert devices() == everything
 
-        # The cabin is sold. Its devices go only after it has been missing for three polls.
+        # The cabin is sold. Its devices go once it has been missing for three polls and an hour:
+        # three quick polls (a write is read back at once, and again seconds later) are not
+        # enough.
         client.get_homes.return_value = [{**homes[0], "devices": homes[0]["devices"][:1]}]
-        await coordinator.async_refresh()
-        await coordinator.async_refresh()
-        assert {"2", "2:ats"} <= devices()
-        await coordinator.async_refresh()
-        await hass.async_block_till_done()
+        with monotonic(10_000.0) as clock:
+            for _ in range(STALE_POLLS + 2):
+                await coordinator.async_refresh()
+            assert {"2", "2:ats"} <= devices()
+            clock.return_value += STALE_AFTER.total_seconds()
+            await coordinator.async_refresh()
+            await hass.async_block_till_done()
         assert devices() == everything - {"2", "2:ats"}
         assert hass.states.get("sensor.cabin_generator_battery_voltage") is None
         assert hass.states.get("sensor.home_generator_battery_voltage") is not None
+
+        # It is back on the account: its devices and entities are made again.
+        client.get_homes.return_value = homes
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert devices() == everything
+        assert hass.states.get("sensor.cabin_generator_battery_voltage") is not None
 
 
 async def test_the_transfer_switch_is_linked_to_its_generator(
@@ -845,6 +864,9 @@ async def test_saving_options_reloads_with_them(hass, entry, client, enable_cust
         )
         await hass.async_block_till_done()
     assert result["type"] == "create_entry"
+    # Reloaded by the options flow itself: an update listener would make Home Assistant warn
+    # at every reauth and reconfigure.
+    assert not entry.update_listeners
     assert entry.options["scan_interval"] == 30
     assert type(entry.options["scan_interval"]) is int
     assert entry.runtime_data is not first
@@ -1133,4 +1155,57 @@ async def test_follow_up_refreshes_belong_to_the_entry(hass, entry, client):
     assert create.call_count == 1
     assert create.call_args.args[2] == f"{DOMAIN} follow-up refresh"
     coordinator.async_shutdown_follow_ups()
+    await coordinator.async_shutdown()
+
+
+async def test_a_refused_api_key_is_raised_as_a_repair_issue(hass, entry, client):
+    from homeassistant.helpers import issue_registry as ir
+
+    issue_id = f"api_refused_{entry.entry_id}"
+    coordinator = RehlkoCoordinator(hass, entry, client)
+    client.get_homes.side_effect = RehlkoApiError(403, "Forbidden", path="/homeowner/homes")
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert issue is not None and issue.translation_key == "api_refused"
+    # Another failure (the service down) says nothing about the key: the issue stays as it was.
+    client.get_homes.side_effect = RehlkoConnectionError("timeout")
+    await coordinator.async_refresh()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+    client.get_homes.side_effect = None
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    await coordinator.async_shutdown()
+
+
+async def test_a_failing_entity_discovery_stops_no_other_listener(
+    hass, entry, client, enable_custom_integrations, caplog
+):
+    with patch("custom_components.rehlko_energy.build_client", return_value=client):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    ran: list[int] = []
+    remove = coordinator.async_add_listener(lambda: ran.append(1))
+    with patch(
+        "custom_components.rehlko_energy.sensor.ats_device_info", side_effect=RuntimeError("odd")
+    ):
+        for _ in range(2):
+            await coordinator.async_refresh()
+    assert ran == [1, 1]  # the listener after the broken one still ran, at every poll
+    assert caplog.text.count("Could not add entities") == 1  # logged once, not at every poll
+    remove()
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_empty_parameter_definition_answer_is_asked_again(hass, entry, client):
+    coordinator = RehlkoCoordinator(hass, entry, client)
+    await coordinator.async_refresh()
+    client.get_parameter_definitions = AsyncMock(side_effect=[None, [{"id": 1}], [{"id": 2}]])
+    assert await coordinator.async_get_parameter_definitions(1, "generators", "SN") is None
+    assert await coordinator.async_get_parameter_definitions(1, "generators", "SN") == [{"id": 1}]
+    # A real answer is kept.
+    assert await coordinator.async_get_parameter_definitions(1, "generators", "SN") == [{"id": 1}]
+    assert client.get_parameter_definitions.await_count == 2
     await coordinator.async_shutdown()

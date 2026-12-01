@@ -35,6 +35,22 @@
         },
         "data_description": {
           "password": "Se guarda en Home Assistant para que la integración pueda volver a iniciar sesión cuando expire su sesión."
+        },
+        "sections": {
+          "app_credentials": {
+            "name": "Credenciales de la aplicación",
+            "description": "Solo hace falta si las credenciales de la aplicación incluidas en la integración dejan de funcionar. Deja los tres campos vacíos para usar las incluidas.",
+            "data": {
+              "client_id": "ID de cliente OAuth",
+              "client_secret": "Secreto de cliente OAuth",
+              "api_key": "Clave API"
+            },
+            "data_description": {
+              "client_id": "CLIENT_ID en el archivo de configuración de la aplicación.",
+              "client_secret": "Déjalo vacío para conservar el valor guardado.",
+              "api_key": "Déjalo vacío para conservar el valor guardado."
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,7 +83,7 @@
     "error": {
       "invalid_auth": "No se aceptó el correo electrónico o la contraseña.",
       "sign_in_denied": "El servicio de inicio de sesión de Rehlko rechazó el inicio de sesión con contraseña para esta cuenta. Esto ocurre cuando la cuenta requiere autenticación multifactor, que esta integración no puede completar.",
-      "invalid_app_credentials": "El servicio de inicio de sesión rechazó el ID de cliente o el secreto de cliente de la aplicación.",
+      "invalid_app_credentials": "El servicio de inicio de sesión rechazó el ID de cliente o el secreto de cliente de la aplicación. Introduce las credenciales actuales de la aplicación en Credenciales de la aplicación.",
       "incomplete_app_credentials": "Introduce las tres credenciales de la aplicación, o deja las tres vacías para usar las incluidas.",
       "invalid_api_key": "Se inició sesión, pero la API rechazó la solicitud; verifica la clave API.",
       "cannot_connect": "No se pudo conectar con el servicio de Rehlko.",
@@ -787,6 +803,9 @@
     "pim_disconnected": {
       "message": "El PIM no está conectado, por lo que no se puede cambiar {name}."
     },
+    "unknown_setting": {
+      "message": "{name} no tiene el ajuste {definition_id} del módulo de carga ni del PIM."
+    },
     "device_not_found": {
       "message": "No se encontró el dispositivo {device_id}."
     },
@@ -798,6 +817,12 @@
     },
     "no_serial": {
       "message": "El servicio no informó ningún número de serie para ese controlador."
+    }
+  },
+  "issues": {
+    "api_refused": {
+      "title": "El servicio de Rehlko rechaza la clave de API de la aplicación",
+      "description": "La cuenta inició sesión, pero el servicio de Rehlko se negó a listar sus generadores (HTTP 403). Probablemente Rehlko ha cambiado la clave de API de la aplicación. Actualiza la integración; hasta que una versión incluya la nueva clave, abre Reconfigurar en la entrada de Rehlko Energy Management e introduce las credenciales actuales de la aplicación en Credenciales de la aplicación."
     }
   },
   "services": {
@@ -979,7 +1004,7 @@
         },
         "limit": {
           "name": "Límite",
-          "description": "Número máximo de notificaciones a devolver, las más recientes primero."
+          "description": "Número máximo de notificaciones a devolver, las más recientes primero. La integración conserva tantas como indica su opción «Notificaciones que se obtienen por generador»."
         }
       }
     },

@@ -32,6 +32,10 @@ class RehlkoBinaryDescription(BinarySensorEntityDescription):
     value_fn: Callable[[GeneratorData], bool | None]
     exists_fn: Callable[[GeneratorData], bool] | None = None
     attrs_fn: Callable[[GeneratorData], dict[str, Any] | None] | None = None
+    # Where the value comes from (see RehlkoEntity): the account's list of generators or a feed
+    # (`needs_details=False`), or a reading of the running controller (`live=True`).
+    needs_details: bool = True
+    live: bool = False
 
 
 def _maintenance_due(g: GeneratorData) -> bool | None:
@@ -58,6 +62,7 @@ def _critical(g: GeneratorData) -> bool:
 BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     RehlkoBinaryDescription(
         key="connected",
+        needs_details=False,
         translation_key="connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -69,6 +74,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="utility_power",
+        live=True,
         translation_key="utility_power",
         device_class=BinarySensorDeviceClass.POWER,
         value_fn=lambda g: g.utility_present,
@@ -79,6 +85,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="on_generator_power",
+        live=True,
         translation_key="on_generator_power",
         value_fn=lambda g: (
             g.on_generator_power if g.details.get("powerSource") is not None else None
@@ -87,6 +94,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="running",
+        live=True,
         translation_key="running",
         device_class=BinarySensorDeviceClass.RUNNING,
         value_fn=lambda g: g.is_running,
@@ -97,6 +105,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="exercising",
+        live=True,
         translation_key="exercising",
         device_class=BinarySensorDeviceClass.RUNNING,
         value_fn=lambda g: g.is_exercising,
@@ -104,11 +113,13 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="ready_to_run",
+        needs_details=False,
         translation_key="ready_to_run",
         value_fn=lambda g: g.ready_to_run if g.status else None,
     ),
     RehlkoBinaryDescription(
         key="not_in_auto",
+        live=True,
         translation_key="not_in_auto",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=_not_in_auto,
@@ -117,6 +128,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="oil_pressure_problem",
+        live=True,
         translation_key="oil_pressure_problem",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=_oil_problem,
@@ -124,6 +136,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="maintenance_due",
+        needs_details=False,
         translation_key="maintenance_due",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=_maintenance_due,
@@ -135,6 +148,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="active_alerts",
+        needs_details=False,
         translation_key="active_alerts",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda g: bool(g.alerts) or bool(g.device.get("alertCount")),
@@ -144,12 +158,14 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="critical_fault",
+        needs_details=False,
         translation_key="critical_fault",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=_critical,
     ),
     RehlkoBinaryDescription(
         key="e_stop",
+        needs_details=False,
         translation_key="e_stop",
         device_class=BinarySensorDeviceClass.SAFETY,
         value_fn=lambda g: g.e_stop_engaged,
@@ -162,6 +178,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="service_agreement",
+        needs_details=False,
         translation_key="service_agreement",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda g: g.device.get("hasServiceAgreement"),
@@ -169,6 +186,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="cellular_kit_online",
+        live=True,
         translation_key="cellular_kit_online",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -177,6 +195,8 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="wifi_connected",
+        needs_details=False,
+        live=True,
         translation_key="wifi_connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -185,6 +205,8 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="cellular_connected",
+        needs_details=False,
+        live=True,
         translation_key="cellular_connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -193,6 +215,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="load_module_connected",
+        live=True,
         translation_key="load_module_connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -201,6 +224,7 @@ BINARY_SENSORS: tuple[RehlkoBinaryDescription, ...] = (
     ),
     RehlkoBinaryDescription(
         key="pim_connected",
+        live=True,
         translation_key="pim_connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -266,6 +290,8 @@ class RehlkoBinarySensor(RehlkoEntity, BinarySensorEntity):
     ) -> None:
         super().__init__(coordinator, device_id, description.key)
         self.entity_description = description
+        self._needs_details = description.needs_details
+        self._live = description.live
 
     @property
     def is_on(self) -> bool | None:
@@ -290,6 +316,7 @@ class ExtraFlagSensor(RehlkoEntity, BinarySensorEntity):
     ) -> None:
         super().__init__(coordinator, device_id, f"extra-{key}")
         self._source = source
+        self._needs_details = source == "details"
         self._key = key
         self._attr_translation_placeholders = {"field": humanize(key) or key}
 

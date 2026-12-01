@@ -66,6 +66,10 @@ class RehlkoSensorDescription(SensorEntityDescription):
     attrs_fn: Callable[[GeneratorData], dict[str, Any] | None] | None = None
     enum_values: tuple[str, ...] | None = None
     on_ats: bool = False
+    # Where the value comes from (see RehlkoEntity): the account's list of generators or a feed
+    # (`needs_details=False`), or a reading of the running controller (`live=True`).
+    needs_details: bool = True
+    live: bool = False
     # Fields this description covers, so the catch-all does not duplicate them.
     covers: tuple[str, ...] = ()
 
@@ -112,8 +116,8 @@ def _latest(items: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def _dealer(g: GeneratorData) -> dict[str, Any] | None:
-    orgs = g.device.get("dealerOrgs") or []
-    return orgs[0] if orgs and isinstance(orgs[0], dict) else None
+    orgs = g.device.get("dealerOrgs")
+    return orgs[0] if isinstance(orgs, list) and orgs and isinstance(orgs[0], dict) else None
 
 
 def _address_text(address: dict[str, Any] | None) -> str | None:
@@ -145,6 +149,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- power & load -------------------------------------------------------------
     RehlkoSensorDescription(
         key="utility_voltage",
+        live=True,
         translation_key="utility_voltage",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
@@ -155,6 +160,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="generator_voltage",
+        live=True,
         translation_key="generator_voltage",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
@@ -165,6 +171,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="generator_load",
+        live=True,
         translation_key="generator_load",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
@@ -175,6 +182,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="generator_load_percent",
+        live=True,
         translation_key="generator_load_percent",
         native_unit_of_measurement=PERCENTAGE,
         state_class=M,
@@ -194,6 +202,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="power_source",
+        live=True,
         translation_key="power_source",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.POWER_SOURCE,
@@ -204,6 +213,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- engine ---------------------------------------------------------------------
     RehlkoSensorDescription(
         key="engine_speed",
+        live=True,
         translation_key="engine_speed",
         native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
         state_class=M,
@@ -213,6 +223,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="engine_frequency",
+        live=True,
         translation_key="engine_frequency",
         native_unit_of_measurement=UnitOfFrequency.HERTZ,
         device_class=SensorDeviceClass.FREQUENCY,
@@ -223,6 +234,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="engine_oil_pressure",
+        live=True,
         translation_key="engine_oil_pressure",
         native_unit_of_measurement=UnitOfPressure.PSI,
         device_class=SensorDeviceClass.PRESSURE,
@@ -233,6 +245,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="engine_coolant_temperature",
+        live=True,
         translation_key="engine_coolant_temperature",
         native_unit_of_measurement=UnitOfTemperature.FAHRENHEIT,
         device_class=T,
@@ -243,6 +256,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="lube_oil_temperature",
+        live=True,
         translation_key="lube_oil_temperature",
         native_unit_of_measurement=UnitOfTemperature.FAHRENHEIT,
         device_class=T,
@@ -253,6 +267,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="engine_compartment_temperature",
+        live=True,
         translation_key="engine_compartment_temperature",
         native_unit_of_measurement=UnitOfTemperature.FAHRENHEIT,
         device_class=T,
@@ -263,6 +278,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="engine_state",
+        live=True,
         translation_key="engine_state",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.GENSET_STATE,
@@ -273,6 +289,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="fuel_level",
+        live=True,
         translation_key="fuel_level",
         native_unit_of_measurement=PERCENTAGE,
         state_class=M,
@@ -283,6 +300,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- controller -----------------------------------------------------------------
     RehlkoSensorDescription(
         key="battery_voltage",
+        live=True,
         translation_key="battery_voltage",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
@@ -294,6 +312,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="controller_temperature",
+        live=True,
         translation_key="controller_temperature",
         native_unit_of_measurement=UnitOfTemperature.FAHRENHEIT,
         device_class=T,
@@ -304,6 +323,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="controller_clock",
+        live=True,
         translation_key="controller_clock",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=DIAG,
@@ -313,6 +333,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="status",
+        needs_details=False,
         translation_key="status",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.DEVICE_STATUS,
@@ -325,6 +346,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="switch_state",
+        live=True,
         translation_key="switch_state",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.SWITCH_STATE,
@@ -334,6 +356,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="shutdown_reason",
+        needs_details=False,
         translation_key="shutdown_reason",
         value_fn=lambda g: humanize(g.device.get("shutdownReason")) or "None",
         attrs_fn=lambda g: {"code": g.device.get("shutdownReason")},
@@ -342,6 +365,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="alert_count",
+        needs_details=False,
         translation_key="alert_count",
         state_class=M,
         value_fn=lambda g: (
@@ -378,7 +402,8 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
         translation_key="runtime_since_maintenance",
         native_unit_of_measurement=UnitOfTime.HOURS,
         device_class=SensorDeviceClass.DURATION,
-        state_class=SensorStateClass.TOTAL,
+        # Back to 0 at each service: a total that only grows between resets.
+        state_class=SensorStateClass.TOTAL_INCREASING,
         suggested_display_precision=1,
         value_fn=_num("runtimeSinceLastMaintenanceHours"),
         exists_fn=_has_detail("runtimeSinceLastMaintenanceHours"),
@@ -394,6 +419,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="last_maintenance",
+        needs_details=False,
         translation_key="last_maintenance",
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda g: _ts(g.device.get("lastMaintenanceTimestamp")),
@@ -402,6 +428,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="next_maintenance",
+        needs_details=False,
         translation_key="next_maintenance",
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda g: _ts(g.device.get("nextMaintenanceTimestamp")),
@@ -411,6 +438,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="maintenance_period",
+        needs_details=False,
         translation_key="maintenance_period",
         native_unit_of_measurement=UnitOfTime.DAYS,
         device_class=SensorDeviceClass.DURATION,
@@ -423,6 +451,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # panel), so it is shown only once enabled: notes can name people and carry phone numbers.
     RehlkoSensorDescription(
         key="last_maintenance_note",
+        needs_details=False,
         translation_key="last_maintenance_note",
         entity_registry_enabled_default=False,
         value_fn=lambda g: (
@@ -473,6 +502,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- activity -------------------------------------------------------------------
     RehlkoSensorDescription(
         key="last_event",
+        needs_details=False,
         translation_key="last_event",
         value_fn=lambda g: (
             (_latest(g.events) or {}).get("name")
@@ -487,6 +517,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # The message names the generator and carries its serial number; shown once enabled.
     RehlkoSensorDescription(
         key="last_notification",
+        needs_details=False,
         translation_key="last_notification",
         entity_registry_enabled_default=False,
         value_fn=lambda g: ((_latest(g.notifications) or {}).get("message") or "")[:255] or None,
@@ -498,6 +529,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- site -----------------------------------------------------------------------
     RehlkoSensorDescription(
         key="weather_temperature",
+        needs_details=False,
         translation_key="weather_temperature",
         native_unit_of_measurement=UnitOfTemperature.FAHRENHEIT,
         device_class=T,
@@ -507,6 +539,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="weather_condition",
+        needs_details=False,
         translation_key="weather_condition",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.WEATHER_CONDITION,
@@ -517,6 +550,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- profile (diagnostic) -------------------------------------------------------
     RehlkoSensorDescription(
         key="model",
+        needs_details=False,
         translation_key="model",
         entity_category=DIAG,
         value_fn=lambda g: g.device.get("modelDisplayName") or humanize(g.device.get("model")),
@@ -525,6 +559,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="product",
+        needs_details=False,
         translation_key="product",
         entity_category=DIAG,
         value_fn=lambda g: g.device.get("productDisplayName") or humanize(g.device.get("product")),
@@ -533,6 +568,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="controller_type",
+        needs_details=False,
         translation_key="controller_type",
         entity_category=DIAG,
         value_fn=_device("controllerType"),
@@ -541,6 +577,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="firmware_version",
+        needs_details=False,
         translation_key="firmware_version",
         entity_category=DIAG,
         value_fn=lambda g: g.device.get("firmwareVersion"),
@@ -549,6 +586,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="current_firmware",
+        needs_details=False,
         translation_key="current_firmware",
         entity_category=DIAG,
         value_fn=_device("currentFirmware"),
@@ -586,6 +624,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="device_ip_address",
+        needs_details=False,
         translation_key="device_ip_address",
         entity_category=DIAG,
         entity_registry_enabled_default=False,
@@ -604,6 +643,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="mac_address",
+        needs_details=False,
         translation_key="mac_address",
         entity_category=DIAG,
         entity_registry_enabled_default=False,
@@ -613,6 +653,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="last_connected",
+        needs_details=False,
         translation_key="last_connected",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=DIAG,
@@ -622,6 +663,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="status_updated",
+        needs_details=False,
         translation_key="status_updated",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=DIAG,
@@ -631,6 +673,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="parameters_updated",
+        needs_details=False,
         translation_key="parameters_updated",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=DIAG,
@@ -640,6 +683,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="uptime_percent",
+        needs_details=False,
         translation_key="uptime_percent",
         native_unit_of_measurement=PERCENTAGE,
         state_class=M,
@@ -660,6 +704,8 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="wifi_strength",
+        needs_details=False,
+        live=True,
         translation_key="wifi_strength",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.SIGNAL_STRENGTH,
@@ -669,6 +715,8 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="cellular_strength",
+        needs_details=False,
+        live=True,
         translation_key="cellular_strength",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.SIGNAL_STRENGTH,
@@ -678,6 +726,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="site_address",
+        needs_details=False,
         translation_key="site_address",
         entity_category=DIAG,
         entity_registry_enabled_default=False,
@@ -687,6 +736,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # The dealer's contact details and location; shown once enabled.
     RehlkoSensorDescription(
         key="dealer",
+        needs_details=False,
         translation_key="dealer",
         entity_category=DIAG,
         entity_registry_enabled_default=False,
@@ -701,6 +751,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- service agreement & cellular (diagnostic) ----------------------------------
     RehlkoSensorDescription(
         key="service_agreement_status",
+        needs_details=False,
         translation_key="service_agreement_status",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.SERVICE_AGREEMENT_STATUS,
@@ -755,6 +806,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="cell_kit_payment_status",
+        needs_details=False,
         translation_key="cell_kit_payment_status",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.CELL_KIT_PAYMENT_STATUS,
@@ -765,6 +817,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="cell_data_remaining",
+        needs_details=False,
         translation_key="cell_data_remaining",
         native_unit_of_measurement=UnitOfInformation.MEGABYTES,
         device_class=SensorDeviceClass.DATA_SIZE,
@@ -801,6 +854,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     # ---- transfer switch (own device) -----------------------------------------------
     RehlkoSensorDescription(
         key="ats_power_source",
+        live=True,
         translation_key="ats_power_source",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.POWER_SOURCE,
@@ -820,6 +874,7 @@ SENSORS: tuple[RehlkoSensorDescription, ...] = (
     ),
     RehlkoSensorDescription(
         key="ats_signal_strength",
+        live=True,
         translation_key="ats_signal_strength",
         device_class=SensorDeviceClass.ENUM,
         enum_values=V.SIGNAL_STRENGTH,
@@ -919,6 +974,8 @@ class RehlkoSensor(RehlkoEntity, SensorEntity):
             device_info=ats_device_info(gen) if description.on_ats else None,
         )
         self.entity_description = description
+        self._needs_details = description.needs_details
+        self._live = description.live
         if description.enum_values is not None:
             self._base_options = slugs(description.enum_values)
 
@@ -989,7 +1046,15 @@ class EnergyProducedSensor(RehlkoEntity, RestoreSensor):
     def _integrate(self) -> None:
         gen = self.gen
         watts = gen.load_watts if gen else None
-        if gen is None or not gen.details_available or gen.details_updated is None or watts is None:
+        if (
+            gen is None
+            or not gen.details_available
+            # Offline, the service repeats the last readings: a load frozen at its last value
+            # would be counted for as long as the controller is away.
+            or not gen.is_connected
+            or gen.details_updated is None
+            or watts is None
+        ):
             self._sample = None  # a gap in the readings is not bridged
             return
         watts = watts if gen.is_running else 0.0
@@ -1032,9 +1097,19 @@ class PeripheralSensor(RehlkoEntity, SensorEntity):
         param = self._param() or {}
         return str(param.get("displayName") or f"#{self._definition_id}")
 
+    # A setting as the controller last reported it: unknown while the generator is offline or
+    # the module is detached (the service goes on listing a detached module's settings).
+    _live = True
+
     @property
     def available(self) -> bool:
-        return super().available and self._param() is not None
+        gen = self.gen
+        return (
+            super().available
+            and self._param() is not None
+            and gen is not None
+            and gen.peripheral_connected(self._kind)
+        )
 
     @property
     def native_value(self) -> Any:
@@ -1073,6 +1148,7 @@ class ExtraFieldSensor(RehlkoEntity, SensorEntity):
     ) -> None:
         super().__init__(coordinator, device_id, f"extra-{key}")
         self._source = source
+        self._needs_details = source == "details"
         self._key = key
         self._attr_translation_placeholders = {"field": humanize(key) or key}
 
@@ -1083,7 +1159,7 @@ class ExtraFieldSensor(RehlkoEntity, SensorEntity):
             return None
         value = (gen.device if self._source == "device" else gen.details).get(self._key)
         if isinstance(value, str):
-            ts = parse_timestamp(value) if value[:4].isdigit() and "T" in value else None
+            ts = _ts(value) if value[:4].isdigit() and "T" in value else None
             return ts.isoformat() if ts else value[:255]
         return value
 

@@ -35,6 +35,22 @@
         },
         "data_description": {
           "password": "Stored in Home Assistant so the integration can sign in again when its session expires."
+        },
+        "sections": {
+          "app_credentials": {
+            "name": "App credentials",
+            "description": "Only needed if the app credentials built into the integration stop working. Leave all three fields empty to use the built-in ones.",
+            "data": {
+              "client_id": "OAuth client ID",
+              "client_secret": "OAuth client secret",
+              "api_key": "API key"
+            },
+            "data_description": {
+              "client_id": "CLIENT_ID in the app's configuration file.",
+              "client_secret": "Leave empty to keep the stored value.",
+              "api_key": "Leave empty to keep the stored value."
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,7 +83,7 @@
     "error": {
       "invalid_auth": "The email or password was not accepted.",
       "sign_in_denied": "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.",
-      "invalid_app_credentials": "The sign-in service rejected the app's client ID or client secret.",
+      "invalid_app_credentials": "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.",
       "incomplete_app_credentials": "Enter all three app credentials, or leave all three empty to use the built-in ones.",
       "invalid_api_key": "Signed in, but the API rejected the request; check the API key.",
       "cannot_connect": "Could not reach the Rehlko service.",
@@ -787,6 +803,9 @@
     "pim_disconnected": {
       "message": "The PIM is not connected, so {name} cannot be changed."
     },
+    "unknown_setting": {
+      "message": "{name} has no load-module or PIM setting {definition_id}."
+    },
     "device_not_found": {
       "message": "Device {device_id} was not found."
     },
@@ -798,6 +817,12 @@
     },
     "no_serial": {
       "message": "The service did not report a serial number for that controller."
+    }
+  },
+  "issues": {
+    "api_refused": {
+      "title": "Rehlko's service refuses the app's API key",
+      "description": "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials."
     }
   },
   "services": {
@@ -979,7 +1004,7 @@
         },
         "limit": {
           "name": "Limit",
-          "description": "The most notifications to return, newest first."
+          "description": "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says."
         }
       }
     },

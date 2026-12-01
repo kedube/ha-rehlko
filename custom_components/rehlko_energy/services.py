@@ -90,7 +90,7 @@ SCHEMAS: dict[str, vol.Schema] = {
     "get_alerts": vol.Schema(BASE),
     "get_maintenance_history": vol.Schema(BASE),
     "get_notifications": vol.Schema(
-        {**BASE, vol.Optional("limit", default=50): vol.All(vol.Coerce(int), vol.Range(1, 500))}
+        {**BASE, vol.Optional("limit", default=50): vol.All(vol.Coerce(int), vol.Range(1, 200))}
     ),
     "get_generator_data": vol.Schema(BASE),
     "get_parameter_definitions": vol.Schema(

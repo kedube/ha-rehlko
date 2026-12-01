@@ -22,7 +22,6 @@
     "Leave empty to keep the stored value.": "Déjalo vacío para conservar el valor guardado.",
     "The email or password was not accepted.": "No se aceptó el correo electrónico o la contraseña.",
     "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.": "El servicio de inicio de sesión de Rehlko rechazó el inicio de sesión con contraseña para esta cuenta. Esto ocurre cuando la cuenta requiere autenticación multifactor, que esta integración no puede completar.",
-    "The sign-in service rejected the app's client ID or client secret.": "El servicio de inicio de sesión rechazó el ID de cliente o el secreto de cliente de la aplicación.",
     "Enter all three app credentials, or leave all three empty to use the built-in ones.": "Introduce las tres credenciales de la aplicación, o deja las tres vacías para usar las incluidas.",
     "Signed in, but the API rejected the request; check the API key.": "Se inició sesión, pero la API rechazó la solicitud; verifica la clave API.",
     "Could not reach the Rehlko service.": "No se pudo conectar con el servicio de Rehlko.",
@@ -329,12 +328,16 @@
     "Return the maintenance notes and schedule.": "Devuelve las notas y la programación de mantenimiento.",
     "Get notifications": "Obtener notificaciones",
     "Return the app notifications for the generator.": "Devuelve las notificaciones de la aplicación sobre el generador.",
-    "The most notifications to return, newest first.": "Número máximo de notificaciones a devolver, las más recientes primero.",
     "Get generator data": "Obtener datos del generador",
     "Return the raw device and details payloads as the service sent them.": "Devuelve los datos sin procesar del dispositivo y de sus detalles, tal como los envió el servicio.",
     "Get parameter definitions": "Obtener definiciones de parámetros",
     "Return the controller's parameter catalogue (names, types, ranges, units).": "Devuelve el catálogo de parámetros del controlador (nombres, tipos, rangos, unidades).",
     "Controller": "Controlador",
-    "The generator's controller or the transfer switch's.": "El controlador del generador o el del interruptor de transferencia."
+    "The generator's controller or the transfer switch's.": "El controlador del generador o el del interruptor de transferencia.",
+    "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.": "El servicio de inicio de sesión rechazó el ID de cliente o el secreto de cliente de la aplicación. Introduce las credenciales actuales de la aplicación en Credenciales de la aplicación.",
+    "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says.": "Número máximo de notificaciones a devolver, las más recientes primero. La integración conserva tantas como indica su opción «Notificaciones que se obtienen por generador».",
+    "{name} has no load-module or PIM setting {definition_id}.": "{name} no tiene el ajuste {definition_id} del módulo de carga ni del PIM.",
+    "Rehlko's service refuses the app's API key": "El servicio de Rehlko rechaza la clave de API de la aplicación",
+    "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials.": "La cuenta inició sesión, pero el servicio de Rehlko se negó a listar sus generadores (HTTP 403). Probablemente Rehlko ha cambiado la clave de API de la aplicación. Actualiza la integración; hasta que una versión incluya la nueva clave, abre Reconfigurar en la entrada de Rehlko Energy Management e introduce las credenciales actuales de la aplicación en Credenciales de la aplicación."
   }
 }

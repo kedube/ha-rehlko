@@ -57,21 +57,42 @@ def async_discover_entities(
     """
     coordinator = entry.runtime_data
     created: set[str] = set()
+    failed = False
 
     @callback
     def _discover() -> None:
+        nonlocal failed
         entities: list[Entity] = []
-        for key, factory in candidates():
-            if key in created:
-                continue
-            created.add(key)
-            made = factory()
-            entities.extend((made,) if isinstance(made, Entity) else made)
+        try:
+            for key, factory in candidates():
+                if key in created:
+                    continue
+                made = factory()
+                created.add(key)
+                entities.extend((made,) if isinstance(made, Entity) else made)
+        except Exception:
+            # Raised in the coordinator's update, this would skip every listener after it (other
+            # entities, the sidebar panel) at every poll. What was made before it is still added.
+            if not failed:  # once, not at every poll
+                _LOGGER.exception("Could not add entities for %s", coordinator.name)
+            failed = True
+        else:
+            failed = False
         if entities:
             async_add_entities(entities)
 
+    @callback
+    def _removed(generator_id: int) -> None:
+        # The generator's devices, and with them its entities, were removed: if it comes back,
+        # its entities are made again. A generator's keys are its id or start with it.
+        prefix = f"{generator_id}-"
+        created.difference_update(
+            {key for key in created if key == str(generator_id) or key.startswith(prefix)}
+        )
+
     _discover()
     entry.async_on_unload(coordinator.async_add_listener(_discover))
+    entry.async_on_unload(coordinator.async_add_removal_listener(_removed))
 
 
 @callback
@@ -97,19 +118,36 @@ def generator_unique_id(entry_id: str, device_id: int, key: str) -> str:
     return f"{entry_id}-{device_id}-{key}"
 
 
+def _text(value: Any) -> str | None:
+    """A device-registry field as text: newer Home Assistant refuses anything else."""
+    return None if value is None else str(value)
+
+
+def installed_firmware(gen: GeneratorData) -> str | None:
+    """The firmware version, written as the offered update's version is (`3.14`, not `3.14.2`)."""
+    return _text(gen.device.get("firmwareVersion") or gen.device.get("currentFirmware"))
+
+
 def generator_device_info(gen: GeneratorData) -> DeviceInfo:
     device = gen.device
     return DeviceInfo(
         identifiers={(DOMAIN, str(gen.device_id))},
         name=gen.name,
         manufacturer=MANUFACTURER,
-        model=gen.model,
-        model_id=device.get("model"),
-        serial_number=gen.serial_number,
-        sw_version=device.get("currentFirmware") or device.get("firmwareVersion"),
-        hw_version=device.get("controllerType") or device.get("productDisplayName"),
+        model=_text(gen.model),
+        model_id=_text(device.get("model")),
+        serial_number=_text(gen.serial_number),
+        sw_version=installed_firmware(gen),
+        hw_version=_text(device.get("controllerType") or device.get("productDisplayName")),
         configuration_url=APP_URL,
     )
+
+
+def _register(registry: dr.DeviceRegistry, entry_id: str, info: DeviceInfo) -> dr.DeviceEntry:
+    # Newer Home Assistant makes device infos dataclasses, and deprecates reading them as dicts.
+    if hasattr(registry, "async_get_or_create_from_info"):
+        return registry.async_get_or_create_from_info(config_entry_id=entry_id, device_info=info)
+    return registry.async_get_or_create(config_entry_id=entry_id, **info)
 
 
 def ats_device_info(
@@ -124,22 +162,24 @@ def ats_device_info(
     serial = ats.get("serialNumber")
     if not ats or not serial:
         return None
-    info = DeviceInfo(
-        identifiers={(DOMAIN, f"{gen.device_id}:ats")},
-        name=printable(ats.get("displayName")) or f"{gen.name} transfer switch",
-        manufacturer=MANUFACTURER,
-        model=ats.get("modelNo") or "Automatic transfer switch",
-        serial_number=serial,
-    )
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, f"{gen.device_id}:ats")},
+        "name": printable(ats.get("displayName")) or f"{gen.name} transfer switch",
+        "manufacturer": MANUFACTURER,
+        "model": _text(ats.get("modelNo")) or "Automatic transfer switch",
+        "serial_number": _text(serial),
+    }
     if coordinator is not None:
-        parent = dr.async_get(coordinator.hass).async_get_or_create(
-            config_entry_id=coordinator.config_entry.entry_id, **generator_device_info(gen)
+        parent = _register(
+            dr.async_get(coordinator.hass),
+            coordinator.config_entry.entry_id,
+            generator_device_info(gen),
         )
         if VIA_BY_REGISTRY_ID:
-            info["via_device_id"] = parent.id
+            fields["via_device_id"] = parent.id
         else:
-            info["via_device"] = (DOMAIN, str(gen.device_id))
-    return info
+            fields["via_device"] = (DOMAIN, str(gen.device_id))
+    return DeviceInfo(**fields)
 
 
 def account_device_info(coordinator: RehlkoCoordinator) -> DeviceInfo:
@@ -180,9 +220,18 @@ class RehlkoCoordinatorEntity(CoordinatorEntity[RehlkoCoordinator]):
 
 
 class RehlkoEntity(RehlkoCoordinatorEntity):
-    """An entity of one generator."""
+    """An entity of one generator.
+
+    It is available while what it shows is known, which depends on where that comes from:
+    - the account's list of generators, read at every poll (`_needs_details = False`);
+    - the generator's own read, which can fail while the list is read (the default);
+    - a reading of the running controller (`_live = True`), which the service goes on
+      repeating while the controller is offline: unavailable then, not frozen.
+    """
 
     _attr_has_entity_name = True
+    _needs_details = True
+    _live = False
 
     def __init__(
         self,
@@ -207,7 +256,13 @@ class RehlkoEntity(RehlkoCoordinatorEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self.gen is not None and self.gen.details_available
+        gen = self.gen
+        return (
+            super().available
+            and gen is not None
+            and (gen.details_available or not self._needs_details)
+            and (gen.is_connected or not self._live)
+        )
 
 
 class RehlkoAccountEntity(RehlkoCoordinatorEntity):

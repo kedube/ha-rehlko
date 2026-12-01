@@ -22,7 +22,6 @@
     "Leave empty to keep the stored value.": "留空则保留已保存的值。",
     "The email or password was not accepted.": "电子邮箱或密码不正确。",
     "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.": "Rehlko 的登录服务拒绝了此账户的密码登录。当账户要求多重身份验证时会出现这种情况，而本集成无法完成该验证。",
-    "The sign-in service rejected the app's client ID or client secret.": "登录服务拒绝了应用的客户端 ID 或客户端密钥。",
     "Enter all three app credentials, or leave all three empty to use the built-in ones.": "请填写全部三项应用凭据，或将三项全部留空以使用内置的凭据。",
     "Signed in, but the API rejected the request; check the API key.": "已登录，但 API 拒绝了请求；请检查 API 密钥。",
     "Could not reach the Rehlko service.": "无法连接到 Rehlko 服务。",
@@ -329,13 +328,17 @@
     "Return the maintenance notes and schedule.": "返回维护备注和维护计划。",
     "Get notifications": "获取通知",
     "Return the app notifications for the generator.": "返回该发电机的应用通知。",
-    "The most notifications to return, newest first.": "最多返回的通知数，最新的在前。",
     "Get generator data": "获取发电机数据",
     "Return the raw device and details payloads as the service sent them.": "按服务发送的原样返回原始的设备和详情数据。",
     "Get parameter definitions": "获取参数定义",
     "Return the controller's parameter catalogue (names, types, ranges, units).": "返回控制器的参数目录（名称、类型、范围、单位）。",
     "Controller": "控制器",
-    "The generator's controller or the transfer switch's.": "发电机的控制器或转换开关的控制器。"
+    "The generator's controller or the transfer switch's.": "发电机的控制器或转换开关的控制器。",
+    "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.": "登录服务拒绝了应用的客户端 ID 或客户端密钥。请在“应用凭据”中输入应用当前的凭据。",
+    "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says.": "最多返回的通知数，最新的在前。集成保留的数量以其“每台发电机获取的通知数量”选项为准。",
+    "{name} has no load-module or PIM setting {definition_id}.": "{name} 没有负载管理模块或 PIM 的设置 {definition_id}。",
+    "Rehlko's service refuses the app's API key": "Rehlko 服务拒绝了应用的 API 密钥",
+    "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials.": "账户已登录，但 Rehlko 服务拒绝列出其发电机（HTTP 403）。Rehlko 可能更改了应用的 API 密钥。请更新集成；在发布包含新密钥的版本之前，请在 Rehlko Energy Management 条目上打开“重新配置”，并在“应用凭据”中输入应用当前的凭据。"
   },
   "overrides": {
     "entity.sensor.cellular_data_status.state.active": "正常"

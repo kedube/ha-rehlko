@@ -12,6 +12,7 @@ def gen(device: dict | None = None, details: dict | None = None, **kw) -> Genera
         device=device or {},
         details=details or {},
         alerts=kw.get("alerts", []),
+        notifications=kw.get("notifications", []),
     )
 
 
@@ -48,14 +49,40 @@ def test_utility_present_from_voltage() -> None:
 
 
 def test_on_generator_power_and_active() -> None:
-    g = gen(details={"powerSource": "Generator", "utilityVoltageV": 0, "setOutputVoltageV": 240})
+    g = gen(
+        {"isConnected": True},
+        {"powerSource": "Generator", "utilityVoltageV": 0, "setOutputVoltageV": 240},
+    )
     assert g.on_generator_power
     assert g.is_active  # outage / on generator power -> poll fast
     idle = gen(
-        {"status": "ReadyToRun"},
+        {"status": "ReadyToRun", "isConnected": True},
         {"powerSource": "Utility", "utilityVoltageV": 241, "setOutputVoltageV": 240},
     )
     assert not idle.is_active
+
+
+def test_an_offline_generator_is_not_polled_quickly() -> None:
+    # The service repeats the last readings of a controller that went offline while running.
+    g = gen(
+        {"isConnected": False, "status": "Offline"},
+        {"powerSource": "Generator", "engineState": "Running", "generatorLoadW": 5400},
+    )
+    assert g.is_running and g.on_generator_power  # what the stale readings say
+    assert not g.is_active
+
+
+def test_an_emergency_stop_notification_does_not_outlive_the_stop() -> None:
+    stop = {"isEStopEvent": True, "timestamp": "2026-10-01T08:00:00Z"}
+    alert = {"deviceEventId": "EmergencyStop"}
+    # Pressed: the alert says so whatever the status.
+    assert gen({"status": "ReadyToRun"}, alerts=[alert]).e_stop_engaged
+    # The newest notification is the stop, the generator is not ready to run: still pressed.
+    assert gen({"status": "Stopped"}, notifications=[stop]).e_stop_engaged
+    # Released: the alert cleared and the generator is ready to run again; the notification
+    # can stay the newest for weeks.
+    assert not gen({"status": "ReadyToRun"}, notifications=[stop]).e_stop_engaged
+    assert not gen({"status": "Stopped"}, notifications=[]).e_stop_engaged
 
 
 def test_has_schedule() -> None:

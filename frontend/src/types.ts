@@ -121,14 +121,14 @@ export interface Generator {
   feeds_updated: string | null;
 }
 
+/** An account (config entry). Nothing that names its holder: the panel has no use for it. */
 export interface Account {
   entry_id: string;
-  title: string;
   loaded: boolean;
   last_update_success?: boolean;
-  notification_settings?: Record<string, boolean> | null;
-  notification_entities?: Record<string, string>;
-  me?: { firstName?: string; lastName?: string; email?: string };
+  /** `/homeowner/settings/notification`; the on/off ones are changed with
+   *  `rehlko_energy/set_notification`. */
+  notification_settings?: Record<string, unknown> | null;
 }
 
 export interface Snapshot {
@@ -145,11 +145,24 @@ export interface SnapshotMessage {
   accounts: Account[];
 }
 
+/** Home Assistant's `localize`: the translation of `key`, or "" if it has none. */
+export type LocalizeFunc = (key: string, values?: Record<string, unknown>) => string;
+
+/** What a failed websocket request (or service call) rejects with. */
+export interface RequestError {
+  code?: unknown;
+  message?: unknown;
+  translation_domain?: unknown;
+  translation_key?: unknown;
+  translation_placeholders?: unknown;
+}
+
 // Minimal view of the Home Assistant frontend object injected into the panel.
 export interface HomeAssistant {
   states: Record<string, { state: string; attributes: Record<string, unknown> }>;
   connection: {
-    subscribeMessage<T>(callback: (msg: T) => void, subscription: Record<string, unknown>): Promise<() => void>;
+    /** Resolves to the unsubscribe call, whose promise rejects if the connection has dropped. */
+    subscribeMessage<T>(callback: (msg: T) => void, subscription: Record<string, unknown>): Promise<() => Promise<void>>;
     sendMessagePromise<T>(message: Record<string, unknown>): Promise<T>;
   };
   callService(
@@ -157,11 +170,14 @@ export interface HomeAssistant {
     service: string,
     data?: Record<string, unknown>,
     target?: Record<string, unknown>,
-  ): Promise<void>;
+    /** Default true: Home Assistant shows its own toast for a failure, as well as rejecting. */
+    notifyOnError?: boolean,
+  ): Promise<unknown>;
   callWS<T>(message: Record<string, unknown>): Promise<T>;
   /** Home Assistant's own translations, including this integration's entity states. */
-  localize?(key: string, values?: Record<string, unknown>): string;
-  /** Ask the frontend to fetch a translation category; `localize` is replaced when it lands. */
+  localize?: LocalizeFunc;
+  /** Ask the frontend to fetch a translation category. It resolves to a `localize` that has it,
+   *  and `hass.localize` is replaced too, a little later. */
   loadBackendTranslation?(category: string, integration?: string): Promise<unknown>;
   themes?: { darkMode?: boolean };
   language?: string;

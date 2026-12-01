@@ -18,8 +18,9 @@ For each generator on your account you get:
   account‑wide, not per generator).
 
 A generator that is removed from your Rehlko account loses its devices and entities here once
-it has been missing from three consecutive readings of the account. An account that suddenly
-lists no generators at all is treated as a fault of the service, and nothing is removed.
+it has been missing from three consecutive readings of the account and for at least an hour.
+An account that suddenly lists no generators at all is treated as a fault of the service, and
+nothing is removed. A generator that comes back gets its devices and entities again.
 
 ## The sidebar panel
 
@@ -99,7 +100,15 @@ service itself reports the six bytes in reverse order.
 generator's load in watts, not energy, so the integration adds the load up between polls and
 keeps the total across restarts. Treat it as an estimate: it is as fine‑grained as the polling
 interval (15 s by default while the generator runs), and nothing is counted while Home Assistant
-is stopped or the generator's readings are unavailable.
+is stopped, the generator is offline, or its readings are unavailable.
+
+While a generator is offline, Rehlko's service goes on reporting its last readings. Live readings
+(voltages, load, power source, engine and temperature readings, fuel level, battery voltage, the
+controller clock, the transfer switch's state, signal strengths, and the running / exercising /
+utility power / on generator power / not in Auto / oil pressure / link binary sensors) are
+**unavailable** then rather than frozen. Cloud connection, status, last connected, maintenance,
+firmware and the activity, alerts and notifications sensors stay available, and so do they when
+only the generator's own details fail to load.
 
 If a generator reports a field with no dedicated sensor, a diagnostic entity is created for it
 automatically (toggle under options), so the full API payload is always within reach. These
@@ -126,7 +135,9 @@ cellular kit / Wi‑Fi / cellular online, load module / PIM connected, firmware 
 ### Other
 
 - **Event entities:** `activity`, `alerts`, `notifications`, `power` — each fires with the
-  relevant attributes when something new arrives.
+  relevant attributes when something new arrives. Their `event_type` is the entity's own
+  (`raised` or `cleared` for alerts, the entry's level for the activity log); the service's own
+  type of an activity entry or alert is in `item_type`.
 - **Calendar:** scheduled exercises (projected) and maintenance‑due dates.
 - **Update:** controller firmware (shows availability; installation is handled by the dealer or
   the automatic‑update setting).
@@ -179,7 +190,8 @@ Read‑only services (return data):
 - `rehlko_energy.get_activity_log` — `limit`.
 - `rehlko_energy.get_alerts`
 - `rehlko_energy.get_maintenance_history`
-- `rehlko_energy.get_notifications` — `limit`.
+- `rehlko_energy.get_notifications` — `limit` (up to 200; the integration keeps as many as
+  the **Notifications to fetch per generator** option says).
 - `rehlko_energy.get_generator_data` — the raw device/details payloads.
 - `rehlko_energy.get_parameter_definitions` — `kind` (`generator` or `ats`); the controller's
   parameter catalogue.
@@ -189,10 +201,12 @@ Read‑only services (return data):
 Mirroring the app, the integration refuses an action and raises a clear error when:
 
 - live generator telemetry is unavailable, or the generator is **offline** (remote controller actions),
-- the **emergency stop** is engaged (start / exercise),
+- the **emergency stop** is engaged (start / exercise): an active emergency‑stop alert, or the
+  newest notification is an emergency stop while the generator is not ready to run,
 - the generator is **not ready to run** (start exercise),
 - the controller does not support remote scheduling (schedule changes), or
-- a load‑module / PIM parameter is read‑only.
+- a load‑module / PIM parameter is read‑only, its module is not connected, or the generator has
+  no parameter with that ID (changes and renames).
 
 ## Your credentials
 
@@ -233,14 +247,20 @@ Mirroring the app, the integration refuses an action and raises a clear error wh
   usually multi‑factor authentication. The integration signs in with the password only and
   cannot complete a second step.
 - **Re‑authentication requested.** Your password changed, or the refresh token was revoked.
-  Follow the prompt and re‑enter the password.
+  Follow the prompt and re‑enter the password. If Rehlko has also stopped accepting the app's
+  credentials, the form says so and opens its **App credentials** section: enter the app's
+  current ones there.
 - **"Signed in, but the API rejected the request."** The API key is wrong. If you entered app
   credentials yourself, update them with **Reconfigure** on the entry, or clear them there to
   use the built‑in set.
 - **"The sign‑in service rejected the app's client ID or client secret."** Rehlko has changed
   the app's credentials. Update the integration; until a release has the new ones, open
-  **Reconfigure** on the entry and enter them in **App credentials**
-  ([API.md](API.md#authentication) says where to find them).
+  **Reconfigure** on the entry (or the re‑authentication form) and enter them in **App
+  credentials** ([API.md](API.md#authentication) says where to find them).
+- **Repair: "Rehlko's service refuses the app's API key."** The account signs in, but the
+  service refuses its requests (HTTP 403), which points to a changed API key. Update the
+  integration, or enter the app's current credentials as above. The repair goes away at the
+  next successful read.
 - **Stale data / offline.** Check the generator's own connectivity; the panel's Diagnostics tab
   shows the last successful refresh.
 - **Diagnostics for a bug report:** the entry's **Download diagnostics** redacts credentials

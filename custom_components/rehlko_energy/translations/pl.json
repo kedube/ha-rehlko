@@ -35,6 +35,22 @@
         },
         "data_description": {
           "password": "Przechowywane w Home Assistant, aby integracja mogła zalogować się ponownie po wygaśnięciu sesji."
+        },
+        "sections": {
+          "app_credentials": {
+            "name": "Dane uwierzytelniające aplikacji",
+            "description": "Potrzebne tylko wtedy, gdy dane uwierzytelniające aplikacji wbudowane w integrację przestaną działać. Pozostaw wszystkie trzy pola puste, aby używać wbudowanych.",
+            "data": {
+              "client_id": "Identyfikator klienta OAuth",
+              "client_secret": "Sekret klienta OAuth",
+              "api_key": "Klucz API"
+            },
+            "data_description": {
+              "client_id": "CLIENT_ID w pliku konfiguracyjnym aplikacji.",
+              "client_secret": "Pozostaw puste, aby zachować zapisaną wartość.",
+              "api_key": "Pozostaw puste, aby zachować zapisaną wartość."
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,7 +83,7 @@
     "error": {
       "invalid_auth": "Adres e-mail lub hasło nie zostały zaakceptowane.",
       "sign_in_denied": "Usługa logowania Rehlko odrzuciła logowanie hasłem dla tego konta. Dzieje się tak, gdy konto wymaga uwierzytelniania wieloskładnikowego, którego ta integracja nie może przeprowadzić.",
-      "invalid_app_credentials": "Usługa logowania odrzuciła identyfikator klienta lub sekret klienta aplikacji.",
+      "invalid_app_credentials": "Usługa logowania odrzuciła identyfikator klienta lub sekret klienta aplikacji. Wprowadź aktualne dane aplikacji w sekcji Dane uwierzytelniające aplikacji.",
       "incomplete_app_credentials": "Wprowadź wszystkie trzy dane uwierzytelniające aplikacji albo pozostaw wszystkie trzy pola puste, aby używać wbudowanych.",
       "invalid_api_key": "Zalogowano, ale API odrzuciło żądanie; sprawdź klucz API.",
       "cannot_connect": "Nie można połączyć się z usługą Rehlko.",
@@ -787,6 +803,9 @@
     "pim_disconnected": {
       "message": "PIM nie jest połączony, więc nie można zmienić parametru {name}."
     },
+    "unknown_setting": {
+      "message": "{name} nie ma ustawienia {definition_id} modułu odciążania ani PIM."
+    },
     "device_not_found": {
       "message": "Nie znaleziono urządzenia {device_id}."
     },
@@ -798,6 +817,12 @@
     },
     "no_serial": {
       "message": "Usługa nie podała numeru seryjnego tego sterownika."
+    }
+  },
+  "issues": {
+    "api_refused": {
+      "title": "Usługa Rehlko odrzuca klucz API aplikacji",
+      "description": "Logowanie do konta się powiodło, ale usługa Rehlko odmówiła wyświetlenia listy agregatów (HTTP 403). Rehlko prawdopodobnie zmieniło klucz API aplikacji. Zaktualizuj integrację; dopóki żadne wydanie nie zawiera nowego klucza, otwórz Zmień konfigurację we wpisie Rehlko Energy Management i wprowadź aktualne dane aplikacji w sekcji Dane uwierzytelniające aplikacji."
     }
   },
   "services": {
@@ -979,7 +1004,7 @@
         },
         "limit": {
           "name": "Limit",
-          "description": "Maksymalna liczba zwracanych powiadomień, od najnowszych."
+          "description": "Maksymalna liczba zwracanych powiadomień, od najnowszych. Integracja przechowuje ich tyle, ile podaje jej opcja „Liczba powiadomień pobieranych dla każdego agregatu”."
         }
       }
     },

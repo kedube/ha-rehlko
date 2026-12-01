@@ -22,7 +22,6 @@
     "Leave empty to keep the stored value.": "空欄のままにすると、保存済みの値が保持されます。",
     "The email or password was not accepted.": "メールアドレスまたはパスワードが受け付けられませんでした。",
     "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.": "Rehlko のサインインサービスが、このアカウントのパスワードによるサインインを拒否しました。アカウントで多要素認証が必要な場合に発生します。この統合では多要素認証を完了できません。",
-    "The sign-in service rejected the app's client ID or client secret.": "サインインサービスがアプリのクライアント ID またはクライアントシークレットを拒否しました。",
     "Enter all three app credentials, or leave all three empty to use the built-in ones.": "アプリの認証情報を 3 つすべて入力するか、組み込みのものを使用する場合は 3 つとも空欄のままにしてください。",
     "Signed in, but the API rejected the request; check the API key.": "サインインはできましたが、API がリクエストを拒否しました。API キーを確認してください。",
     "Could not reach the Rehlko service.": "Rehlko サービスに接続できませんでした。",
@@ -329,13 +328,17 @@
     "Return the maintenance notes and schedule.": "メンテナンスメモとスケジュールを返します。",
     "Get notifications": "通知を取得",
     "Return the app notifications for the generator.": "発電機に関するアプリの通知を返します。",
-    "The most notifications to return, newest first.": "返す通知の最大件数です（新しい順）。",
     "Get generator data": "発電機データを取得",
     "Return the raw device and details payloads as the service sent them.": "サービスから送信されたままの、デバイスと詳細情報の生のペイロードを返します。",
     "Get parameter definitions": "パラメーター定義を取得",
     "Return the controller's parameter catalogue (names, types, ranges, units).": "コントローラーのパラメーターカタログ（名前、型、範囲、単位）を返します。",
     "Controller": "コントローラー",
-    "The generator's controller or the transfer switch's.": "発電機のコントローラーか、切替スイッチのコントローラーかを指定します。"
+    "The generator's controller or the transfer switch's.": "発電機のコントローラーか、切替スイッチのコントローラーかを指定します。",
+    "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.": "サインインサービスがアプリのクライアント ID またはクライアントシークレットを拒否しました。「アプリの認証情報」にアプリの現在の認証情報を入力してください。",
+    "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says.": "返す通知の最大件数です（新しい順）。インテグレーションが保持するのは、オプション「発電機ごとに取得する通知の件数」で指定した件数までです。",
+    "{name} has no load-module or PIM setting {definition_id}.": "{name} には負荷制御モジュールまたは PIM の設定 {definition_id} がありません。",
+    "Rehlko's service refuses the app's API key": "Rehlko サービスがアプリの API キーを拒否しています",
+    "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials.": "アカウントへのサインインには成功しましたが、Rehlko サービスが発電機の一覧を拒否しました（HTTP 403）。Rehlko がアプリの API キーを変更した可能性があります。インテグレーションを更新してください。新しいキーを含むリリースが出るまでは、Rehlko Energy Management のエントリで「再設定」を開き、「アプリの認証情報」にアプリの現在の認証情報を入力してください。"
   },
   "overrides": {
     "entity.sensor.engine_state.state.off": "停止"

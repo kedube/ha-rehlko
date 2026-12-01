@@ -22,7 +22,6 @@
     "Leave empty to keep the stored value.": "Leer lassen, um den gespeicherten Wert beizubehalten.",
     "The email or password was not accepted.": "Die E-Mail-Adresse oder das Passwort wurde nicht akzeptiert.",
     "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.": "Der Anmeldedienst von Rehlko hat die Anmeldung mit Passwort für dieses Konto abgelehnt. Das passiert, wenn das Konto eine Multi-Faktor-Authentifizierung verlangt, die diese Integration nicht durchführen kann.",
-    "The sign-in service rejected the app's client ID or client secret.": "Der Anmeldedienst hat die Client-ID oder das Client-Geheimnis der App abgelehnt.",
     "Enter all three app credentials, or leave all three empty to use the built-in ones.": "Gib alle drei App-Zugangsdaten ein oder lass alle drei leer, um die eingebauten zu verwenden.",
     "Signed in, but the API rejected the request; check the API key.": "Anmeldung erfolgreich, aber die API hat die Anfrage abgelehnt; prüfe den API-Schlüssel.",
     "Could not reach the Rehlko service.": "Der Rehlko-Dienst konnte nicht erreicht werden.",
@@ -329,13 +328,17 @@
     "Return the maintenance notes and schedule.": "Gibt die Wartungsnotizen und den Wartungsplan zurück.",
     "Get notifications": "Benachrichtigungen abrufen",
     "Return the app notifications for the generator.": "Gibt die App-Benachrichtigungen für den Generator zurück.",
-    "The most notifications to return, newest first.": "Maximale Anzahl zurückgegebener Benachrichtigungen, neueste zuerst.",
     "Get generator data": "Generatordaten abrufen",
     "Return the raw device and details payloads as the service sent them.": "Gibt die rohen Geräte- und Detaildaten so zurück, wie der Dienst sie gesendet hat.",
     "Get parameter definitions": "Parameterdefinitionen abrufen",
     "Return the controller's parameter catalogue (names, types, ranges, units).": "Gibt den Parameterkatalog der Steuerung zurück (Namen, Typen, Wertebereiche, Einheiten).",
     "Controller": "Steuerung",
-    "The generator's controller or the transfer switch's.": "Die Steuerung des Generators oder die des Netzumschalters."
+    "The generator's controller or the transfer switch's.": "Die Steuerung des Generators oder die des Netzumschalters.",
+    "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.": "Der Anmeldedienst hat die Client-ID oder das Client-Geheimnis der App abgelehnt. Gib unter App-Zugangsdaten die aktuellen Zugangsdaten der App ein.",
+    "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says.": "Maximale Anzahl zurückgegebener Benachrichtigungen, neueste zuerst. Die Integration hält so viele vor, wie ihre Option „Anzahl abzurufender Benachrichtigungen pro Generator“ angibt.",
+    "{name} has no load-module or PIM setting {definition_id}.": "{name} hat keine Einstellung {definition_id} des Lastabwurfmoduls oder PIM.",
+    "Rehlko's service refuses the app's API key": "Der Rehlko-Dienst lehnt den API-Schlüssel der App ab",
+    "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials.": "Die Anmeldung beim Konto war erfolgreich, aber der Rehlko-Dienst hat sich geweigert, die Generatoren aufzulisten (HTTP 403). Wahrscheinlich hat Rehlko den API-Schlüssel der App geändert. Aktualisiere die Integration; bis eine Version den neuen Schlüssel enthält, öffne beim Eintrag „Rehlko Energy Management“ „Neu konfigurieren“ und gib unter App-Zugangsdaten die aktuellen Zugangsdaten der App ein."
   },
   "overrides": {
     "entity.event.activity.state_attributes.event_type.state.none": "Keine Einstufung"

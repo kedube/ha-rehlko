@@ -86,6 +86,9 @@ async def async_setup_entry(
 class RehlkoEvent(RehlkoEntity, EventEntity):
     entity_description: RehlkoEventDescription
 
+    # Fired from the feeds, which are read apart from the generator's details.
+    _needs_details = False
+
     def __init__(
         self, coordinator: RehlkoCoordinator, device_id: int, description: RehlkoEventDescription
     ) -> None:
@@ -107,6 +110,10 @@ class RehlkoEvent(RehlkoEntity, EventEntity):
             event_type = self.entity_description.fallback
         if feed_item.feed in (FEED_DEVICE_EVENT, FEED_ALERT, FEED_ALERT_CLEARED):
             attributes = describe_event(feed_item.item)
+            # `event_type` is the entity's own attribute (`raised`, `cleared`, a level), which
+            # Home Assistant would let the event data overwrite: the service's type of the
+            # entry is kept under another name.
+            attributes["item_type"] = attributes.pop("event_type")
         elif feed_item.feed == FEED_NOTIFICATION:
             # The account's user number (`tag`) and the link stay on the admin-only bus event.
             attributes = {

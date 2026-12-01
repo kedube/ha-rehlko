@@ -295,6 +295,7 @@ STRINGS = {
                 "description": "Rehlko asked for the password for {username} again.",
                 "data": {"password": "Password"},
                 "data_description": {"password": PASSWORD_HELP},
+                "sections": {"app_credentials": STORED_APP_CREDENTIALS},
             },
             "reconfigure": {
                 "title": "Update credentials",
@@ -307,7 +308,7 @@ STRINGS = {
         "error": {
             "invalid_auth": "The email or password was not accepted.",
             "sign_in_denied": "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.",
-            "invalid_app_credentials": "The sign-in service rejected the app's client ID or client secret.",
+            "invalid_app_credentials": "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.",
             "incomplete_app_credentials": "Enter all three app credentials, or leave all three empty to use the built-in ones.",
             "invalid_api_key": "Signed in, but the API rejected the request; check the API key.",
             "cannot_connect": "Could not reach the Rehlko service.",
@@ -436,10 +437,17 @@ STRINGS = {
             "message": "The load module is not connected, so {name} cannot be changed."
         },
         "pim_disconnected": {"message": "The PIM is not connected, so {name} cannot be changed."},
+        "unknown_setting": {"message": "{name} has no load-module or PIM setting {definition_id}."},
         "device_not_found": {"message": "Device {device_id} was not found."},
         "not_a_generator": {"message": "Device {device_id} is not a Rehlko generator."},
         "entry_not_loaded": {"message": "The account for device {device_id} is not loaded."},
         "no_serial": {"message": "The service did not report a serial number for that controller."},
+    },
+    "issues": {
+        "api_refused": {
+            "title": "Rehlko's service refuses the app's API key",
+            "description": "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials.",
+        }
     },
     "services": {
         "start_exercise": {
@@ -539,7 +547,10 @@ STRINGS = {
             "description": "Return the app notifications for the generator.",
             "fields": {
                 "device_id": DEVICE_FIELD,
-                "limit": field("Limit", "The most notifications to return, newest first."),
+                "limit": field(
+                    "Limit",
+                    "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says.",
+                ),
             },
         },
         "get_generator_data": {

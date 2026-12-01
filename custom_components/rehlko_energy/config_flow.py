@@ -12,6 +12,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
@@ -39,7 +40,6 @@ from .api import (
 )
 from .app_credentials import (
     STORED_KEYS,
-    app_credentials_for,
     builtin_app_credentials,
     stored_app_credentials,
     without_app_credentials,
@@ -298,43 +298,30 @@ class RehlkoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        entry = self._get_reauth_entry()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            result = await self._async_try(
-                entry.data[CONF_USERNAME],
-                user_input[CONF_PASSWORD],
-                app_credentials_for(entry.data),
-                errors,
-            )
-            if result is not None:
-                await self.async_set_unique_id(result.account_id)
-                self._abort_if_unique_id_mismatch(reason="wrong_account")
-                return self.async_update_reload_and_abort(
-                    entry,
-                    data_updates={
-                        CONF_PASSWORD: user_input[CONF_PASSWORD],
-                        CONF_REFRESH_TOKEN: result.refresh_token,
-                        CONF_BASE_URL: result.base_url,
-                    },
-                )
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): _PASSWORD}),
-            description_placeholders={"username": entry.data[CONF_USERNAME]},
-            errors=errors,
+        """Sign in again. Rehlko may also have refused the app's credentials (a rotation):
+        the same section as in Reconfigure takes new ones, so this form is never a dead end."""
+        return await self._async_credentials_step(
+            "reauth_confirm", self._get_reauth_entry(), user_input
         )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the password, or enter app credentials of the entry's own.
+        """Change the password, or enter app credentials of the entry's own."""
+        return await self._async_credentials_step(
+            "reconfigure", self._get_reconfigure_entry(), user_input
+        )
+
+    async def _async_credentials_step(
+        self, step_id: str, entry: ConfigEntry, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        """The password, and a section for app credentials of the entry's own.
 
         The app-credential fields are for the day the built-in set stops working. Typing in
         any of them gives the entry its own set, completed from the one it already has;
-        leaving all three empty goes back to the built-in set.
+        leaving all three empty goes back to the built-in set. The section shows the saved
+        set's client ID, so leaving it as it is keeps that set.
         """
-        entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         builtin = builtin_app_credentials()
         saved = stored_app_credentials(entry.data)
@@ -365,19 +352,21 @@ class RehlkoConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_BASE_URL: result.base_url,
                     },
                 )
-        # The section is open only when the entry has a set of its own. That set's client ID is
-        # filled in, so it can be seen, changed or cleared.
+        # The section is open when the entry has a set of its own, or Rehlko just refused the
+        # app's credentials. A saved set's client ID is filled in, so it can be seen, changed or
+        # cleared.
         fields = _app_fields(saved.client_id if saved else None, required=False)
+        app_refused = errors.get("base") in APP_CREDENTIAL_ERRORS
         schema = vol.Schema(
             {
                 vol.Required(CONF_PASSWORD): _PASSWORD,
                 vol.Required(SECTION_APP_CREDENTIALS): section(
-                    vol.Schema(fields), {"collapsed": saved is None}
+                    vol.Schema(fields), {"collapsed": saved is None and not app_refused}
                 ),
             }
         )
         return self.async_show_form(
-            step_id="reconfigure",
+            step_id=step_id,
             data_schema=schema,
             description_placeholders={"username": entry.data[CONF_USERNAME]},
             errors=errors,
@@ -396,8 +385,12 @@ def _seconds(minimum: int, maximum: int, step: int = 5) -> NumberSelector:
     )
 
 
-class RehlkoOptionsFlow(OptionsFlow):
-    """Polling cadence, the sidebar panel, and the catch-all diagnostic entities."""
+class RehlkoOptionsFlow(OptionsFlowWithReload):
+    """Polling cadence, the sidebar panel, and the catch-all diagnostic entities.
+
+    Changed options reload the entry. Not through an update listener, which Home Assistant
+    asks integrations not to combine with the reauth and reconfigure steps' own reload.
+    """
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

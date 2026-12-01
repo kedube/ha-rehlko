@@ -5,6 +5,60 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- The activity and alerts event entities report their own event type (`raised` or `cleared`
+  for alerts, the entry's level for the activity log). The service's type of the entry
+  replaced it, so automations that matched on `raised` or `cleared` never ran. That type is
+  now in the `item_type` attribute; the bus events are unchanged.
+- Sidebar panel: an action always goes to the generator it was made for. Switching generators
+  (or a refresh dropping one) while a confirmation, an edit or a slow rename was under way
+  could send a load-module or PIM setting to another generator. Dialogs now close when the
+  selected generator changes, and the generator picker is locked while an action runs. The
+  `set_peripheral_value` and `rename_peripheral` actions also refuse a setting the generator
+  does not have, and a rename of a disconnected module's setting.
+- **Energy produced** no longer grows while the generator is offline. The service repeats a
+  controller's last readings while it is away, so a generator that lost its connection while
+  running was counted at its last load for as long as it stayed offline.
+- While a generator is offline, its live readings (voltages, load, engine and temperature
+  readings, power source, running and the like) are unavailable instead of frozen at their
+  last values, and it is polled at the standby interval. Cloud connection, status, last
+  connected, maintenance and firmware stay available, and they, the activity, alerts and
+  notification entities and the **Refresh** button no longer become unavailable when only the
+  generator's own details fail to load.
+- A generator that briefly drops off the account no longer loses its entities: its devices go
+  only after it has been missing for three readings and an hour (three readings could come
+  within half a minute of a change). One that comes back gets its entities again without a
+  reload.
+- The emergency stop no longer stays "engaged" after it is released. The newest notification
+  being an emergency stop now counts only while the generator is not ready to run; before, it
+  could block starting an exercise until some other notification arrived.
+- Re-authentication is no longer a dead end when Rehlko stops accepting the app's built-in
+  credentials: the form opens an **App credentials** section for the current ones. When the
+  service refuses the API key itself (HTTP 403), a repair says so and what to do.
+- **Runtime since maintenance** uses a state class that treats its reset to 0 at a service as
+  a new cycle, so long-term statistics no longer show a large negative change.
+- The device page and the firmware update entity now show the same installed firmware.
+- Diagnostic catch-all sensors read times without an offset in the site's time zone, not UTC.
+- Sidebar panel: a failed action shows one error, in your language, instead of Home
+  Assistant's and the panel's own; connection problems are shown translated too. Its
+  notification toggles work even when the matching switch is disabled or unavailable (they
+  silently did nothing). It no longer stays on "Connecting…" if its first data cannot be
+  built, no longer breaks on a malformed load-module or PIM setting, and no longer logs an
+  error in the browser when left after the connection dropped. Screen readers announce its
+  messages reliably, and its sidebar title follows a change of Home Assistant's language.
+- One failing entity no longer stops new entities from being added, or the panel from
+  updating, on Home Assistant versions that do not guard their listeners.
+
+### Changed
+
+- The panel's data stream no longer carries each account's email address or the account
+  holder's name.
+- The `get_notifications` action's `limit` goes up to 200, the most the integration keeps.
+- Options take effect through the options flow's own reload, so re-authentication and
+  Reconfigure no longer log a deprecation warning on newer Home Assistant. Device details
+  are registered the way Home Assistant 2026.11 and later expect.
+
 ## [1.09] - 2026-11-20
 
 ### Fixed
@@ -15,6 +69,11 @@ All notable changes to this project are documented here. The format follows
   `set_peripheral_value` action now refuses such a change before anything is sent to Rehlko.
 
 ## [1.08] - 2026-11-19
+
+### Changed
+
+- The integration page's button for adding an account reads "Add account" instead of
+  Home Assistant's default "Add hub".
 
 ## [1.07] - 2026-11-16
 

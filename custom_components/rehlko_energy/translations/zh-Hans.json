@@ -35,6 +35,22 @@
         },
         "data_description": {
           "password": "保存在 Home Assistant 中，以便集成在会话过期后重新登录。"
+        },
+        "sections": {
+          "app_credentials": {
+            "name": "应用凭据",
+            "description": "仅当本集成内置的应用凭据失效时才需要填写。三个字段全部留空即可使用内置的凭据。",
+            "data": {
+              "client_id": "OAuth 客户端 ID",
+              "client_secret": "OAuth 客户端密钥",
+              "api_key": "API 密钥"
+            },
+            "data_description": {
+              "client_id": "应用配置文件中的 CLIENT_ID。",
+              "client_secret": "留空则保留已保存的值。",
+              "api_key": "留空则保留已保存的值。"
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,7 +83,7 @@
     "error": {
       "invalid_auth": "电子邮箱或密码不正确。",
       "sign_in_denied": "Rehlko 的登录服务拒绝了此账户的密码登录。当账户要求多重身份验证时会出现这种情况，而本集成无法完成该验证。",
-      "invalid_app_credentials": "登录服务拒绝了应用的客户端 ID 或客户端密钥。",
+      "invalid_app_credentials": "登录服务拒绝了应用的客户端 ID 或客户端密钥。请在“应用凭据”中输入应用当前的凭据。",
       "incomplete_app_credentials": "请填写全部三项应用凭据，或将三项全部留空以使用内置的凭据。",
       "invalid_api_key": "已登录，但 API 拒绝了请求；请检查 API 密钥。",
       "cannot_connect": "无法连接到 Rehlko 服务。",
@@ -787,6 +803,9 @@
     "pim_disconnected": {
       "message": "PIM 未连接，因此无法更改 {name}。"
     },
+    "unknown_setting": {
+      "message": "{name} 没有负载管理模块或 PIM 的设置 {definition_id}。"
+    },
     "device_not_found": {
       "message": "未找到设备 {device_id}。"
     },
@@ -798,6 +817,12 @@
     },
     "no_serial": {
       "message": "服务未报告该控制器的序列号。"
+    }
+  },
+  "issues": {
+    "api_refused": {
+      "title": "Rehlko 服务拒绝了应用的 API 密钥",
+      "description": "账户已登录，但 Rehlko 服务拒绝列出其发电机（HTTP 403）。Rehlko 可能更改了应用的 API 密钥。请更新集成；在发布包含新密钥的版本之前，请在 Rehlko Energy Management 条目上打开“重新配置”，并在“应用凭据”中输入应用当前的凭据。"
     }
   },
   "services": {
@@ -979,7 +1004,7 @@
         },
         "limit": {
           "name": "数量上限",
-          "description": "最多返回的通知数，最新的在前。"
+          "description": "最多返回的通知数，最新的在前。集成保留的数量以其“每台发电机获取的通知数量”选项为准。"
         }
       }
     },

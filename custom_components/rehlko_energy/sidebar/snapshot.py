@@ -23,37 +23,28 @@ def build_snapshot(hass: HomeAssistant) -> dict[str, Any]:
     generators: list[dict[str, Any]] = []
     accounts: list[dict[str, Any]] = []
     for entry in hass.config_entries.async_entries(DOMAIN):
+        # Nothing that names the account holder (the entry's title is the account's email):
+        # the panel has no use for it, and every open panel gets this on every poll.
         if entry.state is not ConfigEntryState.LOADED:
-            accounts.append({"entry_id": entry.entry_id, "title": entry.title, "loaded": False})
+            accounts.append({"entry_id": entry.entry_id, "loaded": False})
             continue
         coordinator = entry.runtime_data
         data = coordinator.data
         if data is None:
             continue
         entity_ids: dict[str, dict[str, str]] = {}
-        notify_entities: dict[str, str] = {}
         generator_prefix = f"{entry.entry_id}-"
         for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
-            if not ent.unique_id:
-                continue
-            if ent.unique_id.startswith(f"account-{entry.entry_id}-notify-"):
-                # Account-wide notification switches, keyed by the API setting (e.g. sendShutdowns).
-                notify_entities[ent.unique_id.rsplit("-notify-", 1)[1]] = ent.entity_id
-            elif ent.unique_id.startswith(generator_prefix) and ent.disabled_by is None:
+            if ent.disabled_by is None and (ent.unique_id or "").startswith(generator_prefix):
                 # `{entry id}-{generator id}-{key}`, see entity.generator_unique_id.
                 device_part, _, key = ent.unique_id.removeprefix(generator_prefix).partition("-")
                 entity_ids.setdefault(device_part, {})[f"{ent.domain}.{key}"] = ent.entity_id
         accounts.append(
             {
                 "entry_id": entry.entry_id,
-                "title": entry.title,
                 "loaded": True,
                 "last_update_success": coordinator.last_update_success,
                 "notification_settings": data.notification_settings,
-                "notification_entities": notify_entities,
-                "me": {
-                    k: data.me.get(k) for k in ("firstName", "lastName", "email") if k in data.me
-                },
             }
         )
         for device_id, gen in data.generators.items():

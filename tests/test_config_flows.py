@@ -134,7 +134,7 @@ async def test_reauth_rejects_another_cloud_account(hass, enable_custom_integrat
     form = await entry.start_reauth_flow(hass)
     with patch("custom_components.rehlko_energy.config_flow.async_validate", return_value=RESULT):
         result = await hass.config_entries.flow.async_configure(
-            form["flow_id"], {"password": "new"}
+            form["flow_id"], {"password": "new", "app_credentials": {}}
         )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "wrong_account"
@@ -152,7 +152,9 @@ async def test_reauth_uses_the_built_in_app_credentials(
         patch(VALIDATE, return_value=RESULT) as validate,
         patch("custom_components.rehlko_energy.async_setup_entry", return_value=True),
     ):
-        done = await hass.config_entries.flow.async_configure(form["flow_id"], {"password": "new"})
+        done = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {"password": "new", "app_credentials": {}}
+        )
         await hass.async_block_till_done()
     assert (done["type"], done["reason"]) == (FlowResultType.ABORT, "reauth_successful")
     assert validate.call_args.args[3] == builtin_app
@@ -330,3 +332,34 @@ async def test_a_refused_password_sign_in_is_not_reported_as_a_wrong_password(
             )
         assert result["type"] is FlowResultType.FORM
         assert result["errors"] == {"base": expected}, reason
+
+
+async def test_reauth_takes_new_app_credentials_when_rehlko_refuses_the_built_in_ones(
+    hass, enable_custom_integrations, builtin_app
+):
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id="owner", data={"username": "owner@example.com"}
+    )
+    entry.add_to_hass(hass)
+    form = await entry.start_reauth_flow(hass)
+    assert form["data_schema"].schema["app_credentials"].options == {"collapsed": True}
+    refused = RehlkoAppCredentialsError("Client authentication failed", reason="invalid_client")
+    with patch(VALIDATE, side_effect=refused):
+        form = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {"password": "new", "app_credentials": {}}
+        )
+    # Not a dead end: the section for the app's current credentials opens.
+    assert form["errors"] == {"base": "invalid_app_credentials"}
+    assert form["data_schema"].schema["app_credentials"].options == {"collapsed": False}
+    with (
+        patch(VALIDATE, return_value=RESULT) as validate,
+        patch("custom_components.rehlko_energy.async_setup_entry", return_value=True),
+    ):
+        done = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {"password": "new", "app_credentials": TYPED_APP}
+        )
+        await hass.async_block_till_done()
+    assert (done["type"], done["reason"]) == (FlowResultType.ABORT, "reauth_successful")
+    assert validate.call_args.args[3] == AppCredentials("client", "secret", "key")
+    assert {key: entry.data[key] for key in APP_KEYS} == TYPED_APP
+    assert entry.data["password"] == "new"

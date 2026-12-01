@@ -22,7 +22,6 @@
     "Leave empty to keep the stored value.": "Laat leeg om de opgeslagen waarde te behouden.",
     "The email or password was not accepted.": "Het e-mailadres of wachtwoord is niet geaccepteerd.",
     "Rehlko's sign-in service refused a password sign-in for this account. That happens when the account requires multi-factor authentication, which this integration cannot complete.": "De aanmeldservice van Rehlko heeft het inloggen met een wachtwoord voor dit account geweigerd. Dat gebeurt wanneer het account meervoudige verificatie vereist, die deze integratie niet kan uitvoeren.",
-    "The sign-in service rejected the app's client ID or client secret.": "De inlogdienst heeft de client-ID of het clientgeheim van de app geweigerd.",
     "Enter all three app credentials, or leave all three empty to use the built-in ones.": "Vul alle drie de app-inloggegevens in, of laat ze alle drie leeg om de ingebouwde gegevens te gebruiken.",
     "Signed in, but the API rejected the request; check the API key.": "Ingelogd, maar de API heeft het verzoek geweigerd; controleer de API-sleutel.",
     "Could not reach the Rehlko service.": "Kan de Rehlko-dienst niet bereiken.",
@@ -329,12 +328,16 @@
     "Return the maintenance notes and schedule.": "Geeft de onderhoudsnotities en het onderhoudsschema terug.",
     "Get notifications": "Notificaties ophalen",
     "Return the app notifications for the generator.": "Geeft de app-notificaties voor de generator terug.",
-    "The most notifications to return, newest first.": "Het maximale aantal notificaties dat wordt teruggegeven, nieuwste eerst.",
     "Get generator data": "Generatorgegevens ophalen",
     "Return the raw device and details payloads as the service sent them.": "Geeft de onbewerkte apparaat- en detailgegevens terug zoals de dienst ze heeft verstuurd.",
     "Get parameter definitions": "Parameterdefinities ophalen",
     "Return the controller's parameter catalogue (names, types, ranges, units).": "Geeft de parametercatalogus van de controller terug (namen, typen, bereiken, eenheden).",
     "Controller": "Controller",
-    "The generator's controller or the transfer switch's.": "De controller van de generator of die van de omschakelaar."
+    "The generator's controller or the transfer switch's.": "De controller van de generator of die van de omschakelaar.",
+    "The sign-in service rejected the app's client ID or client secret. Enter the app's current credentials under App credentials.": "De inlogdienst heeft de client-ID of het clientgeheim van de app geweigerd. Voer onder App-inloggegevens de huidige inloggegevens van de app in.",
+    "The most notifications to return, newest first. The integration keeps as many as its Notifications to fetch per generator option says.": "Het maximale aantal notificaties dat wordt teruggegeven, nieuwste eerst. De integratie bewaart er zoveel als haar optie 'Op te halen notificaties per generator' aangeeft.",
+    "{name} has no load-module or PIM setting {definition_id}.": "{name} heeft geen instelling {definition_id} van de lastafschakelmodule of de PIM.",
+    "Rehlko's service refuses the app's API key": "De Rehlko-dienst weigert de API-sleutel van de app",
+    "The account signed in, but Rehlko's service refused to list its generators (HTTP 403). Rehlko has probably changed the app's API key. Update the integration; until a release has the new key, open Reconfigure on the Rehlko Energy Management entry and enter the app's current credentials under App credentials.": "Het account is ingelogd, maar de Rehlko-dienst weigerde de generatoren op te sommen (HTTP 403). Waarschijnlijk heeft Rehlko de API-sleutel van de app gewijzigd. Werk de integratie bij; tot een versie de nieuwe sleutel bevat, open je Opnieuw configureren bij de vermelding Rehlko Energy Management en voer je onder App-inloggegevens de huidige inloggegevens van de app in."
   }
 }

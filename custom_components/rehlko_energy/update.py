@@ -12,7 +12,12 @@ from homeassistant.util import dt as dt_util
 from . import RehlkoConfigEntry
 from .api.util import parse_timestamp
 from .coordinator import RehlkoCoordinator
-from .entity import RehlkoEntity, async_discover_generators, async_entity_texts
+from .entity import (
+    RehlkoEntity,
+    async_discover_generators,
+    async_entity_texts,
+    installed_firmware,
+)
 from .texts import FIRMWARE_SUMMARY, FIRMWARE_SUMMARY_PATH, Texts, text
 
 PARALLEL_UPDATES = 0
@@ -59,7 +64,7 @@ class FirmwareUpdate(RehlkoEntity, UpdateEntity):
         gen = self.gen
         if gen is None:
             return None
-        return gen.device.get("firmwareVersion") or gen.device.get("currentFirmware")
+        return installed_firmware(gen)
 
     @property
     def latest_version(self) -> str | None:

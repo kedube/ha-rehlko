@@ -18,7 +18,8 @@ from typing import Any
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util.hass_dict import HassKey
 
@@ -38,7 +39,8 @@ STATIC_URL = f"{STATIC_ROOT}/{BUNDLE.name}"
 ICON = "mdi:home-lightning-bolt"
 
 # Home Assistant shows a custom panel's sidebar title as given, so it is chosen here from the
-# server's language. One entry per language in `translations/` (a test keeps them in step).
+# server's language, and changed with it. One entry per language in `translations/`, each the
+# panel's own `common.generator` in that language (a test keeps them in step).
 TITLES = {
     "en": "Generator",
     "de": "Generator",
@@ -69,6 +71,7 @@ class SidebarState:
     version: str | None = None
     served: bool = False
     shown: bool = False
+    title: str | None = None  # the registered panel's, while it is shown
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -105,7 +108,13 @@ async def async_setup_sidebar(hass: HomeAssistant) -> None:
         if entry.domain == DOMAIN:
             hass.async_create_task(async_sync_sidebar(hass))
 
+    @callback
+    def _core_config_changed(_event: Event) -> None:
+        # The server's language may have changed, and with it the panel's title.
+        hass.async_create_task(async_sync_sidebar(hass))
+
     async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _entry_changed)
+    hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, _core_config_changed)
     await async_sync_sidebar(hass)
 
 
@@ -117,25 +126,32 @@ def _wanted(hass: HomeAssistant) -> bool:
 
 
 async def async_sync_sidebar(hass: HomeAssistant) -> None:
-    """Show the panel if an entry wants it, remove it if none does (idempotent)."""
+    """Show the panel if an entry wants it, remove it if none does (idempotent).
+
+    A shown panel is retitled when the server's language has changed.
+    """
     state = hass.data.get(DATA_SIDEBAR)
     if state is None or not state.served:
         return
     async with state.lock:
         wanted = _wanted(hass)
-        if wanted == state.shown:
+        title = sidebar_title(hass.config.language) if wanted else None
+        if wanted == state.shown and title == state.title:
             return
+        if state.shown:
+            # Home Assistant has no call that changes a panel, so a new title replaces it. The
+            # registration below does not wait on anything: the frontend, told of both
+            # changes, never finds the panel missing.
+            frontend.async_remove_panel(hass, URL_PATH, warn_if_unknown=False)
         if wanted:
             await panel_custom.async_register_panel(
                 hass,
                 frontend_url_path=URL_PATH,
                 webcomponent_name=ELEMENT,
-                sidebar_title=sidebar_title(hass.config.language),
+                sidebar_title=title,
                 sidebar_icon=ICON,
                 module_url=f"{STATIC_URL}?v={state.version}",
                 config={"version": state.version},
                 require_admin=True,
             )
-        else:
-            frontend.async_remove_panel(hass, URL_PATH, warn_if_unknown=False)
-        state.shown = wanted
+        state.shown, state.title = wanted, title
