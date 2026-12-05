@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+## [1.11] - 2026-12-05
+
 ### Added
 
 - **Keep controller clocks set** option (off by default). A controller does not follow
