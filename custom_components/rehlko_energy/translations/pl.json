@@ -110,7 +110,8 @@
           "feed_interval": "Interwał dziennika aktywności, alertów i powiadomień",
           "notification_limit": "Liczba powiadomień pobieranych dla każdego agregatu",
           "sidebar_panel": "Pokaż panel agregatu na pasku bocznym",
-          "extra_diagnostic_entities": "Utwórz encje diagnostyczne dla wszystkich pozostałych pól API"
+          "extra_diagnostic_entities": "Utwórz encje diagnostyczne dla wszystkich pozostałych pól API",
+          "auto_clock_sync": "Automatycznie ustawiaj zegary sterowników"
         },
         "data_description": {
           "scan_interval": "Jak często odczytywać dane agregatu, gdy nie pracuje.",
@@ -118,7 +119,8 @@
           "feed_interval": "Te listy zmieniają się rzadko; dłuższy interwał oznacza mniej żądań.",
           "notification_limit": "Najnowsze powiadomienia są pobierane w pierwszej kolejności.",
           "sidebar_panel": "Panel jest widoczny tylko dla administratorów.",
-          "extra_diagnostic_entities": "Są tworzone jako wyłączone: nic, co zgłasza usługa, nie jest ukryte i nic nie jest rejestrowane, dopóki nie włączysz ich na stronie urządzenia."
+          "extra_diagnostic_entities": "Są tworzone jako wyłączone: nic, co zgłasza usługa, nie jest ukryte i nic nie jest rejestrowane, dopóki nie włączysz ich na stronie urządzenia.",
+          "auto_clock_sync": "Ustawia zegar każdego generatora po włączeniu tej opcji, po rozpoczęciu lub zakończeniu czasu letniego, raz w tygodniu oraz gdy sterownik uruchomi się ponownie lub był offline przez godzinę. Nigdy podczas pracy generatora ani w ciągu 90 minut przed rozruchem testowym lub po nim."
         }
       }
     }

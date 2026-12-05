@@ -110,7 +110,8 @@
           "feed_interval": "Interval voor activiteitenlogboek, alarmen en notificaties",
           "notification_limit": "Op te halen notificaties per generator",
           "sidebar_panel": "Het paneel Generator in de zijbalk tonen",
-          "extra_diagnostic_entities": "Diagnostische entiteiten aanmaken voor alle overige API-velden"
+          "extra_diagnostic_entities": "Diagnostische entiteiten aanmaken voor alle overige API-velden",
+          "auto_clock_sync": "Controllerklokken gelijk houden"
         },
         "data_description": {
           "scan_interval": "Hoe vaak de generator wordt uitgelezen wanneer deze niet actief is.",
@@ -118,7 +119,8 @@
           "feed_interval": "Deze lijsten veranderen zelden; een langer interval betekent minder verzoeken.",
           "notification_limit": "De nieuwste notificaties worden als eerste opgehaald.",
           "sidebar_panel": "Het paneel is alleen zichtbaar voor beheerders.",
-          "extra_diagnostic_entities": "Ze worden uitgeschakeld aangemaakt: niets wat de dienst meldt blijft verborgen en er wordt niets opgeslagen totdat je ze inschakelt op de apparaatpagina."
+          "extra_diagnostic_entities": "Ze worden uitgeschakeld aangemaakt: niets wat de dienst meldt blijft verborgen en er wordt niets opgeslagen totdat je ze inschakelt op de apparaatpagina.",
+          "auto_clock_sync": "Zet de klok van elke generator gelijk wanneer je dit inschakelt, wanneer de zomertijd begint of eindigt, eenmaal per week en wanneer de controller opnieuw opstart of een uur offline is geweest. Nooit terwijl de generator draait of binnen 90 minuten van een testrun."
         }
       }
     }

@@ -81,6 +81,8 @@ async def async_get_config_entry_diagnostics(
             if coordinator.update_interval
             else None,
         },
+        # The "Keep controller clocks set" option: each generator's last sync and any waiting.
+        "clock_sync": coordinator.clock.diagnostics() if coordinator.clock else {"enabled": False},
         "account": {
             # The profile's `id` is the account's identity; a generator's `id` is kept below
             # because the service's routes are built from it.

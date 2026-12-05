@@ -49,6 +49,7 @@ from .const import (
     CONF_ACCOUNT_ID,
     CONF_ACTIVE_SCAN_INTERVAL,
     CONF_API_KEY,
+    CONF_AUTO_CLOCK_SYNC,
     CONF_BASE_URL,
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
@@ -59,6 +60,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SIDEBAR_PANEL,
     DEFAULT_ACTIVE_SCAN_INTERVAL,
+    DEFAULT_AUTO_CLOCK_SYNC,
     DEFAULT_EXTRA_DIAGNOSTICS,
     DEFAULT_FEED_INTERVAL,
     DEFAULT_NOTIFICATION_LIMIT,
@@ -386,7 +388,7 @@ def _seconds(minimum: int, maximum: int, step: int = 5) -> NumberSelector:
 
 
 class RehlkoOptionsFlow(OptionsFlowWithReload):
-    """Polling cadence, the sidebar panel, and the catch-all diagnostic entities.
+    """Polling cadence, the sidebar panel, the catch-all diagnostic entities, clock syncing.
 
     Changed options reload the entry. Not through an update listener, which Home Assistant
     asks integrations not to combine with the reauth and reconfigure steps' own reload.
@@ -421,6 +423,10 @@ class RehlkoOptionsFlow(OptionsFlowWithReload):
                 vol.Required(
                     CONF_EXTRA_DIAGNOSTICS,
                     default=o.get(CONF_EXTRA_DIAGNOSTICS, DEFAULT_EXTRA_DIAGNOSTICS),
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_AUTO_CLOCK_SYNC,
+                    default=o.get(CONF_AUTO_CLOCK_SYNC, DEFAULT_AUTO_CLOCK_SYNC),
                 ): BooleanSelector(),
             }
         )

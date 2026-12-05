@@ -55,6 +55,7 @@ from .models import EMPTY_ENUMS, AccountData, GeneratorData
 
 if TYPE_CHECKING:
     from . import RehlkoConfigEntry
+    from .clock import ClockKeeper
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -443,6 +444,8 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         self._api_refused_shown = True
         # Generator id -> consecutive polls it was missing, and when (monotonic) it went missing.
         self._absent: dict[int, tuple[int, float]] = {}
+        # Keeps the controller clocks set while the option is on (clock.py); told of every sync.
+        self.clock: ClockKeeper | None = None
 
     # ------------------------------------------------------------------ lifecycle
     async def _async_setup(self) -> None:
@@ -1039,17 +1042,22 @@ class RehlkoCoordinator(DataUpdateCoordinator[AccountData]):
         await self._async_after_write(device_id)
 
     async def async_sync_controller_clock(
-        self, device_id: int, when: datetime | None = None
+        self, device_id: int, when: datetime | None = None, *, reason: str = "manual"
     ) -> None:
+        """Set the controller's clock to `when`, or to now.
+
+        `reason` is why, as the clock option records it; only a sync to now is recorded.
+        """
         gen = self.generator(device_id)
         self._require_online(gen)
-        when = when or dt_util.now()
         value = format_timestamp(
-            when,
+            when or dt_util.now(),
             like=gen.details.get("controllerClockTimestamp"),
             site_tz=dt_util.get_default_time_zone(),
         )
         await self._async_call(self.client.set_controller_clock(device_id, value))
+        if when is None and self.clock is not None:
+            self.clock.async_synced(device_id, reason)
         await self._async_after_write(device_id)
 
     @staticmethod

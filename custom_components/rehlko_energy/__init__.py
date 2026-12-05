@@ -20,10 +20,13 @@ from .app_credentials import (
     stored_app_credentials,
     without_app_credentials,
 )
+from .clock import ClockKeeper, async_remove_store
 from .const import (
     API_BASE_URL,
+    CONF_AUTO_CLOCK_SYNC,
     CONF_BASE_URL,
     CONF_REFRESH_TOKEN,
+    DEFAULT_AUTO_CLOCK_SYNC,
     DOMAIN,
     OKTA_SCOPES,
     OKTA_TOKEN_URL,
@@ -124,6 +127,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: RehlkoConfigEntry) -> bo
     entry.async_on_unload(coordinator.async_shutdown_follow_ups)
     entry.async_on_unload(coordinator.seen.async_close)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if entry.options.get(CONF_AUTO_CLOCK_SYNC, DEFAULT_AUTO_CLOCK_SYNC):
+        keeper = ClockKeeper(hass, entry, coordinator)
+        entry.async_on_unload(keeper.async_stop)
+        await keeper.async_start()
+    else:
+        # Turned on again later, the option sets every clock at once.
+        await async_remove_store(hass, entry.entry_id)
     return True
 
 
@@ -132,11 +142,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: RehlkoConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RehlkoConfigEntry) -> None:
-    """Forget which feed items were announced for this account, and its repair issue."""
+    """Forget which feed items were announced, the clock syncs, and the repair issue."""
     from .coordinator import SeenTracker, api_refused_issue_id
 
     ir.async_delete_issue(hass, DOMAIN, api_refused_issue_id(entry.entry_id))
     await SeenTracker(hass, entry.entry_id).async_remove()
+    await async_remove_store(hass, entry.entry_id)
 
 
 async def async_remove_config_entry_device(

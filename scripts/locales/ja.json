@@ -45,6 +45,8 @@
     "The newest notifications are fetched first.": "新しい通知から順に取得されます。",
     "The panel is visible to administrators only.": "パネルは管理者にのみ表示されます。",
     "They are created disabled, so nothing the service reports is hidden and nothing is recorded until you enable it on the device page.": "無効の状態で作成されます。サービスが報告する内容は隠されず、デバイスページで有効にするまで記録もされません。",
+    "Keep controller clocks set": "コントローラー時計を自動で合わせる",
+    "Sets each generator's clock when you turn this on, after daylight saving time starts or ends, once a week, and when the controller restarts or has been offline for an hour. Never while the generator runs or within 90 minutes of an exercise.": "このオプションをオンにしたとき、夏時間の開始・終了後、週に 1 回、そしてコントローラーが再起動したときや 1 時間オフラインだったときに、各発電機の時計を合わせます。発電機の運転中や、試運転の前後 90 分以内には合わせません。",
     "Unloaded": "無負荷",
     "Unloaded, full speed": "無負荷（フルスピード）",
     "Loaded, full speed": "負荷あり（フルスピード）",

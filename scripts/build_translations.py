@@ -335,6 +335,7 @@ STRINGS = {
                     "notification_limit": "Notifications to fetch per generator",
                     "sidebar_panel": "Show the Generator panel in the sidebar",
                     "extra_diagnostic_entities": "Create diagnostic entities for every other API field",
+                    "auto_clock_sync": "Keep controller clocks set",
                 },
                 "data_description": {
                     "scan_interval": "How often to read the generator while it is idle.",
@@ -343,6 +344,7 @@ STRINGS = {
                     "notification_limit": "The newest notifications are fetched first.",
                     "sidebar_panel": "The panel is visible to administrators only.",
                     "extra_diagnostic_entities": "They are created disabled, so nothing the service reports is hidden and nothing is recorded until you enable it on the device page.",
+                    "auto_clock_sync": "Sets each generator's clock when you turn this on, after daylight saving time starts or ends, once a week, and when the controller restarts or has been offline for an hour. Never while the generator runs or within 90 minutes of an exercise.",
                 },
             }
         }

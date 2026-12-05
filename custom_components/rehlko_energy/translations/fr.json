@@ -110,7 +110,8 @@
           "feed_interval": "Intervalle du journal d'activité, des alertes et des notifications",
           "notification_limit": "Notifications à récupérer par génératrice",
           "sidebar_panel": "Afficher le panneau de la génératrice dans la barre latérale",
-          "extra_diagnostic_entities": "Créer des entités de diagnostic pour tous les autres champs de l'API"
+          "extra_diagnostic_entities": "Créer des entités de diagnostic pour tous les autres champs de l'API",
+          "auto_clock_sync": "Garder les horloges des contrôleurs à l'heure"
         },
         "data_description": {
           "scan_interval": "Fréquence de lecture de la génératrice lorsqu'elle est en veille.",
@@ -118,7 +119,8 @@
           "feed_interval": "Ces listes changent rarement. Un intervalle plus long réduit le nombre de requêtes.",
           "notification_limit": "Les notifications les plus récentes sont récupérées en premier.",
           "sidebar_panel": "Le panneau n'est visible que par les administrateurs.",
-          "extra_diagnostic_entities": "Elles sont créées désactivées : rien de ce que le service signale n'est masqué et rien n'est enregistré tant que vous ne les activez pas sur la page de l'appareil."
+          "extra_diagnostic_entities": "Elles sont créées désactivées : rien de ce que le service signale n'est masqué et rien n'est enregistré tant que vous ne les activez pas sur la page de l'appareil.",
+          "auto_clock_sync": "Règle l'horloge de chaque générateur lorsque vous activez cette option, au début et à la fin de l'heure d'été, une fois par semaine, et lorsque le contrôleur redémarre ou est resté hors ligne pendant une heure. Jamais pendant que le générateur tourne ni à moins de 90 minutes d'un exercice."
         }
       }
     }

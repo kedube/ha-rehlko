@@ -110,7 +110,8 @@
           "feed_interval": "Intervall für Aktivitätsprotokoll, Alarme und Benachrichtigungen",
           "notification_limit": "Anzahl abzurufender Benachrichtigungen pro Generator",
           "sidebar_panel": "Generator-Panel in der Seitenleiste anzeigen",
-          "extra_diagnostic_entities": "Diagnose-Entitäten für alle übrigen API-Felder erstellen"
+          "extra_diagnostic_entities": "Diagnose-Entitäten für alle übrigen API-Felder erstellen",
+          "auto_clock_sync": "Steuerungsuhren automatisch stellen"
         },
         "data_description": {
           "scan_interval": "Wie oft der Generator abgefragt wird, solange er in Bereitschaft ist.",
@@ -118,7 +119,8 @@
           "feed_interval": "Diese Listen ändern sich selten; ein längeres Intervall bedeutet weniger Anfragen.",
           "notification_limit": "Die neuesten Benachrichtigungen werden zuerst abgerufen.",
           "sidebar_panel": "Das Panel ist nur für Administratoren sichtbar.",
-          "extra_diagnostic_entities": "Sie werden deaktiviert angelegt: Nichts, was der Dienst meldet, bleibt verborgen, und nichts wird aufgezeichnet, bis du es auf der Geräteseite aktivierst."
+          "extra_diagnostic_entities": "Sie werden deaktiviert angelegt: Nichts, was der Dienst meldet, bleibt verborgen, und nichts wird aufgezeichnet, bis du es auf der Geräteseite aktivierst.",
+          "auto_clock_sync": "Stellt die Uhr jedes Generators, wenn du diese Option einschaltest, nach Beginn oder Ende der Sommerzeit, einmal pro Woche und wenn die Steuerung neu startet oder eine Stunde offline war. Nie, während der Generator läuft, und nie weniger als 90 Minuten vor oder nach einem Probelauf."
         }
       }
     }

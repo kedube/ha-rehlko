@@ -110,7 +110,8 @@
           "feed_interval": "Intervallo per registro attività, allarmi e notifiche",
           "notification_limit": "Notifiche da recuperare per ogni generatore",
           "sidebar_panel": "Mostra il pannello Generatore nella barra laterale",
-          "extra_diagnostic_entities": "Crea entità diagnostiche per tutti gli altri campi dell'API"
+          "extra_diagnostic_entities": "Crea entità diagnostiche per tutti gli altri campi dell'API",
+          "auto_clock_sync": "Mantieni in orario gli orologi delle centraline"
         },
         "data_description": {
           "scan_interval": "Ogni quanto leggere i dati del generatore quando è inattivo.",
@@ -118,7 +119,8 @@
           "feed_interval": "Questi elenchi cambiano raramente; un intervallo più lungo comporta meno richieste.",
           "notification_limit": "Le notifiche più recenti vengono recuperate per prime.",
           "sidebar_panel": "Il pannello è visibile solo agli amministratori.",
-          "extra_diagnostic_entities": "Vengono create disabilitate: nulla di ciò che il servizio riporta resta nascosto e nulla viene registrato finché non le abiliti nella pagina del dispositivo."
+          "extra_diagnostic_entities": "Vengono create disabilitate: nulla di ciò che il servizio riporta resta nascosto e nulla viene registrato finché non le abiliti nella pagina del dispositivo.",
+          "auto_clock_sync": "Regola l'orologio di ogni generatore quando attivi questa opzione, all'inizio e alla fine dell'ora legale, una volta alla settimana e quando la centralina si riavvia o è rimasta offline per un'ora. Mai mentre il generatore è in funzione né a meno di 90 minuti da una prova periodica."
         }
       }
     }

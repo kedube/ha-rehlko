@@ -45,6 +45,8 @@
     "The newest notifications are fetched first.": "Najnowsze powiadomienia są pobierane w pierwszej kolejności.",
     "The panel is visible to administrators only.": "Panel jest widoczny tylko dla administratorów.",
     "They are created disabled, so nothing the service reports is hidden and nothing is recorded until you enable it on the device page.": "Są tworzone jako wyłączone: nic, co zgłasza usługa, nie jest ukryte i nic nie jest rejestrowane, dopóki nie włączysz ich na stronie urządzenia.",
+    "Keep controller clocks set": "Automatycznie ustawiaj zegary sterowników",
+    "Sets each generator's clock when you turn this on, after daylight saving time starts or ends, once a week, and when the controller restarts or has been offline for an hour. Never while the generator runs or within 90 minutes of an exercise.": "Ustawia zegar każdego generatora po włączeniu tej opcji, po rozpoczęciu lub zakończeniu czasu letniego, raz w tygodniu oraz gdy sterownik uruchomi się ponownie lub był offline przez godzinę. Nigdy podczas pracy generatora ani w ciągu 90 minut przed rozruchem testowym lub po nim.",
     "Unloaded": "Bez obciążenia",
     "Unloaded, full speed": "Bez obciążenia, pełne obroty",
     "Loaded, full speed": "Z obciążeniem, pełne obroty",

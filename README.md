@@ -131,6 +131,8 @@ Integration **Configure** lets you set:
 - Whether to show the sidebar panel.
 - Whether to create the catch‑all diagnostic entities (created disabled; enable the ones you
   want on the device page).
+- Whether to keep the controller clocks set (off by default): see the
+  [user guide](docs/user_guide.md#keeping-the-controller-clock-set).
 
 ## Automating
 

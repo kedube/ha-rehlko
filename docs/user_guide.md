@@ -124,7 +124,9 @@ cellular kit / Wi‑Fi / cellular online, load module / PIM connected, firmware 
 
 ### Controls
 
-- **Buttons:** start exercise, stop exercise, sync controller clock, refresh.
+- **Buttons:** start exercise, stop exercise, sync controller clock, refresh. The
+  **Keep controller clocks set** option syncs the clock for you; see
+  [Keeping the controller clock set](#keeping-the-controller-clock-set).
 - **Selects:** exercise mode, exercise frequency.
 - **Number:** exercise duration (and any writable numeric load‑module / PIM parameter).
 - **Datetime:** next exercise start (only where the controller supports choosing it).
@@ -207,6 +209,37 @@ Mirroring the app, the integration refuses an action and raises a clear error wh
 - the controller does not support remote scheduling (schedule changes), or
 - a load‑module / PIM parameter is read‑only, its module is not connected, or the generator has
   no parameter with that ID (changes and renames).
+
+## Keeping the controller clock set
+
+The controller runs its exercise by its own clock, and that clock does not follow daylight
+saving time. After the clocks change, the exercise runs an hour early (in autumn) or late (in
+spring) until the controller's clock is set again. The clock also drifts a second or two a
+week, and a controller that lost power can restart with its clock reset; it then logs
+**Verify Date Time Setting**.
+
+The **Sync controller clock** button and the `sync_controller_clock` action set it by hand.
+The **Keep controller clocks set** option (off by default, under the integration's
+**Configure**) does it for you. With it on, each generator's clock is set:
+
+- when you turn the option on;
+- at a daily check, at 03:30 local time and when Home Assistant starts, if daylight saving
+  time has started or ended since the last sync (or Home Assistant's time zone changed), or
+  the last sync was a week or more ago;
+- soon after the controller logs **Verify Date Time Setting**, or comes back after an hour or
+  more offline.
+
+It never sets the clock while the generator is offline, running, exercising or without utility
+power, nor within 90 minutes before or after an exercise: moving the clock across an
+exercise's start could skip or repeat it, and a controller an hour out starts its exercise an
+hour from the time the schedule shows. A sync held back for any of these is tried again at the
+next poll. Automatic attempts on one generator are at least an hour apart, and after three
+failed attempts it waits for the next daily check. A sync from the button or the action (to
+the current time) counts as a sync too, so the weekly one is a week after it.
+
+Each automatic sync is logged at info level (`custom_components.rehlko_energy`), and the
+entry's diagnostics show each generator's last sync (when, why, and the UTC offset then) and
+any sync waiting, under `clock_sync`. Turning the option off forgets those records.
 
 ## Your credentials
 

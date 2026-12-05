@@ -110,7 +110,8 @@
           "feed_interval": "活动日志、警报和通知的更新间隔",
           "notification_limit": "每台发电机获取的通知数量",
           "sidebar_panel": "在侧边栏中显示“发电机”面板",
-          "extra_diagnostic_entities": "为其余所有 API 字段创建诊断实体"
+          "extra_diagnostic_entities": "为其余所有 API 字段创建诊断实体",
+          "auto_clock_sync": "自动校准控制器时钟"
         },
         "data_description": {
           "scan_interval": "发电机空闲时读取其数据的频率。",
@@ -118,7 +119,8 @@
           "feed_interval": "这些列表很少变化；间隔越长，请求越少。",
           "notification_limit": "优先获取最新的通知。",
           "sidebar_panel": "该面板仅对管理员可见。",
-          "extra_diagnostic_entities": "这些实体创建时处于禁用状态：服务报告的内容不会被隐藏，在您于设备页面启用之前也不会被记录。"
+          "extra_diagnostic_entities": "这些实体创建时处于禁用状态：服务报告的内容不会被隐藏，在您于设备页面启用之前也不会被记录。",
+          "auto_clock_sync": "在您开启此选项时、夏令时开始或结束后、每周一次，以及控制器重启或离线一小时后，校准每台发电机的时钟。发电机运行时或试机前后 90 分钟内不会校准。"
         }
       }
     }

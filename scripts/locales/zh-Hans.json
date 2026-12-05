@@ -45,6 +45,8 @@
     "The newest notifications are fetched first.": "优先获取最新的通知。",
     "The panel is visible to administrators only.": "该面板仅对管理员可见。",
     "They are created disabled, so nothing the service reports is hidden and nothing is recorded until you enable it on the device page.": "这些实体创建时处于禁用状态：服务报告的内容不会被隐藏，在您于设备页面启用之前也不会被记录。",
+    "Keep controller clocks set": "自动校准控制器时钟",
+    "Sets each generator's clock when you turn this on, after daylight saving time starts or ends, once a week, and when the controller restarts or has been offline for an hour. Never while the generator runs or within 90 minutes of an exercise.": "在您开启此选项时、夏令时开始或结束后、每周一次，以及控制器重启或离线一小时后，校准每台发电机的时钟。发电机运行时或试机前后 90 分钟内不会校准。",
     "Unloaded": "空载",
     "Unloaded, full speed": "空载全速",
     "Loaded, full speed": "带载全速",

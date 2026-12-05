@@ -45,6 +45,8 @@
     "The newest notifications are fetched first.": "Le notifiche più recenti vengono recuperate per prime.",
     "The panel is visible to administrators only.": "Il pannello è visibile solo agli amministratori.",
     "They are created disabled, so nothing the service reports is hidden and nothing is recorded until you enable it on the device page.": "Vengono create disabilitate: nulla di ciò che il servizio riporta resta nascosto e nulla viene registrato finché non le abiliti nella pagina del dispositivo.",
+    "Keep controller clocks set": "Mantieni in orario gli orologi delle centraline",
+    "Sets each generator's clock when you turn this on, after daylight saving time starts or ends, once a week, and when the controller restarts or has been offline for an hour. Never while the generator runs or within 90 minutes of an exercise.": "Regola l'orologio di ogni generatore quando attivi questa opzione, all'inizio e alla fine dell'ora legale, una volta alla settimana e quando la centralina si riavvia o è rimasta offline per un'ora. Mai mentre il generatore è in funzione né a meno di 90 minuti da una prova periodica.",
     "Unloaded": "A vuoto",
     "Unloaded, full speed": "A vuoto, a piena velocità",
     "Loaded, full speed": "Sotto carico, a piena velocità",

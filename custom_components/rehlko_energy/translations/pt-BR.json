@@ -110,7 +110,8 @@
           "feed_interval": "Intervalo do registro de atividades, alertas e notificações",
           "notification_limit": "Notificações a buscar por gerador",
           "sidebar_panel": "Mostrar o painel Gerador na barra lateral",
-          "extra_diagnostic_entities": "Criar entidades de diagnóstico para todos os demais campos da API"
+          "extra_diagnostic_entities": "Criar entidades de diagnóstico para todos os demais campos da API",
+          "auto_clock_sync": "Manter os relógios dos controladores acertados"
         },
         "data_description": {
           "scan_interval": "Com que frequência ler os dados do gerador enquanto ele está em espera.",
@@ -118,7 +119,8 @@
           "feed_interval": "Essas listas mudam raramente; um intervalo maior significa menos solicitações.",
           "notification_limit": "As notificações mais recentes são buscadas primeiro.",
           "sidebar_panel": "O painel é visível apenas para administradores.",
-          "extra_diagnostic_entities": "Elas são criadas desativadas: nada do que o serviço informa fica oculto e nada é registrado até que você as ative na página do dispositivo."
+          "extra_diagnostic_entities": "Elas são criadas desativadas: nada do que o serviço informa fica oculto e nada é registrado até que você as ative na página do dispositivo.",
+          "auto_clock_sync": "Acerta o relógio de cada gerador quando você ativa esta opção, quando o horário de verão começa ou termina, uma vez por semana e quando o controlador reinicia ou fica offline por uma hora. Nunca enquanto o gerador está funcionando nem a menos de 90 minutos de um exercício."
         }
       }
     }

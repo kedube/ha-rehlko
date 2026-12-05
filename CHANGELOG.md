@@ -5,6 +5,21 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- **Keep controller clocks set** option (off by default). A controller does not follow
+  daylight saving time, so after a change its exercise runs an hour early or late until its
+  clock is set again; it also drifts, and can come back from a power loss with its clock reset.
+  With the option on, each generator's clock is set when the option is turned on, at a daily
+  check (03:30, and at startup) when daylight saving time has started or ended or the last
+  sync is a week old, and soon after the controller logs "Verify Date Time Setting" or returns
+  from an hour or more offline. Never while the generator is offline, running, exercising or
+  without utility power, nor within 90 minutes of an exercise; a blocked sync is tried at the
+  next poll, automatic attempts are at least an hour apart, and three failures wait for the
+  next daily check. The **Sync controller clock** button and action count as syncs. Each
+  generator's last sync (when, why, the UTC offset then) is in the diagnostics under
+  `clock_sync`.
+
 ## [1.10] - 2026-12-01
 
 ### Fixed

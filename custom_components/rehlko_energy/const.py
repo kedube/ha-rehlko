@@ -40,6 +40,7 @@ CONF_FEED_INTERVAL: Final = "feed_interval"
 CONF_SIDEBAR_PANEL: Final = "sidebar_panel"
 CONF_EXTRA_DIAGNOSTICS: Final = "extra_diagnostic_entities"
 CONF_NOTIFICATION_LIMIT: Final = "notification_limit"
+CONF_AUTO_CLOCK_SYNC: Final = "auto_clock_sync"
 
 DEFAULT_SCAN_INTERVAL: Final = 60  # seconds, generator in standby
 DEFAULT_ACTIVE_SCAN_INTERVAL: Final = 15  # seconds, running / exercising / on generator power
@@ -47,6 +48,8 @@ DEFAULT_FEED_INTERVAL: Final = 120  # seconds, activity log / alerts / notificat
 DEFAULT_SIDEBAR_PANEL: Final = True
 DEFAULT_EXTRA_DIAGNOSTICS: Final = True
 DEFAULT_NOTIFICATION_LIMIT: Final = 50
+# Off: it writes to the controller unasked (clock.py says when).
+DEFAULT_AUTO_CLOCK_SYNC: Final = False
 
 MIN_SCAN_INTERVAL: Final = 10
 MAX_SCAN_INTERVAL: Final = 900
